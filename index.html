@@ -34,7 +34,7 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
  <div class="box"><h2>Your items</h2><div id="cart"></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="submit" form="form">Place Order</button></div></div>
 </div>
-<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><button class="go" id="again">Order something else</button></div>
+<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
 <script type="module" src="app.js"></script>
 </html>

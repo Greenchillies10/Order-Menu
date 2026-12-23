@@ -52,6 +52,11 @@ $('phone').addEventListener('input', () => {
   $('phone').value = d.slice(0, 10);
 });
 
+// The confirmation is kept for this tab, so a refresh does not bring back the order form.
+const DONE = 'confirmedOrder';
+const showDone = text => { $('summary').textContent = text; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0) };
+try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
+
 const need = (id, text) => { say(text); $(id).focus(); $(id).scrollIntoView({ block: 'center' }) };
 
 $('form').addEventListener('submit', async e => {
@@ -69,13 +74,18 @@ $('form').addEventListener('submit', async e => {
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     // Database rules published before orderType existed reject the extra field.
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
-    $('summary').textContent = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
+    const receipt = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
+    try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; say(); draw();
-    $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+    showDone(receipt);
   } catch { say('Your order was not sent. Please try again.') }
   $('send').disabled = false;
 });
-$('again').onclick = () => { $('done').hidden = true; $('shop').hidden = false };
+$('close').onclick = () => {
+  window.close();
+  // Still here a moment later means the browser blocked closing the tab.
+  setTimeout(() => { $('closeMsg').hidden = false; $('close').hidden = true }, 300);
+};
 
 $('count').textContent = '0 items'; $('total').textContent = rs(0);
 const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
