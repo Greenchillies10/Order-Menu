@@ -13,22 +13,35 @@ const order = m => m.o ?? Infinity;
 const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q }));
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
+// Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
+const matches=(name,category,query)=>{
+ const q=query.trim().toLowerCase();
+ return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+};
+const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
+let opened = new Set(), wasSearching = false;
+
 function draw() {
   if (!loaded) return;
-  const f = $('find').value.trim().toLowerCase();
-  const dishes = Object.entries(menu)
-    .filter(([, m]) => !m.catOff && (m.n + ' ' + m.c).toLowerCase().includes(f))
-    .sort(([, a], [, b]) => order(a) - order(b));
+  const searching = !!$('find').value.trim();
+  const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
-  dishes.sort(([, a], [, b]) => categories.indexOf(a.c) - categories.indexOf(b.c) || order(a) - order(b));
-  let last;
-  $('menu').innerHTML = dishes.map(([id, m]) => {
-    const head = m.c === last ? '' : `<div class="cat">${esc(last = m.c)}</div>`;
+  // Clearing a search folds the list again, leaving categories with selected dishes open.
+  if (wasSearching && !searching) opened = new Set(categories.filter(catQty));
+  wasSearching = searching;
+  const dishes = Object.entries(menu)
+    .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
+    .sort(([, a], [, b]) => order(a) - order(b));
+  const row = ([id, m]) => {
     const q = cart[id] || 0, out = !available(id);
     const controls = out ? '<small>Out of stock</small>'
       : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
-    return head + `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
+    return `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
+  };
+  $('menu').innerHTML = categories.map(c => {
+    const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
+    return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   $('cart').innerHTML = chosen().map(i => `<div class="dish"><span>${i.q} × ${esc(i.n)}</span><b>${rs(i.p * i.q)}</b></div>`).join('') || '<small>Tap + to add dishes.</small>';
   $('total').textContent = rs(total());
@@ -44,6 +57,13 @@ document.addEventListener('click', e => {
   say(); draw();
 });
 $('find').addEventListener('input', draw);
+document.addEventListener('click', e => {
+  const h = e.target.closest('[data-head]');
+  if (e.target.closest('[data-clear]')) { $('find').value = ''; draw() }
+  if (!h || wasSearching) return;
+  if (!opened.delete(h.dataset.head)) opened.add(h.dataset.head);
+  draw();
+});
 $('form').addEventListener('input', () => say());
 $('phone').addEventListener('input', () => {
   let d = $('phone').value.replace(/\D/g, '');
@@ -76,7 +96,7 @@ $('form').addEventListener('submit', async e => {
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
     const receipt = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
     try { sessionStorage.setItem(DONE, receipt) } catch {}
-    cart = {}; say(); draw();
+    cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
   } catch { say('Your order was not sent. Please try again.') }
   $('send').disabled = false;
