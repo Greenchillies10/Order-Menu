@@ -16,6 +16,7 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 .cat{color:var(--leaf);font-weight:800;padding:12px 0 4px;border-bottom:1px solid var(--line)}
 .dish{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.dish span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .qty{display:flex;align-items:center;gap:6px;flex:none}.qty button{width:44px;padding:0}.qty b{min-width:1.6em;text-align:center}
+.dish.sel{border:2px solid var(--leaf);border-radius:8px;background:#14603a1f;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}
 .out{opacity:.45}small{display:block;color:var(--mute)}.total{font-size:1.4rem;font-weight:800}
 #msg{color:var(--red)}[hidden]{display:none!important}
 #bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px #0002;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -36,5 +37,5 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 </div>
 <div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </html>
