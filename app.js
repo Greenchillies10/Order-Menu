@@ -25,10 +25,9 @@ function draw() {
     return head + `<div class="dish${out ? ' out' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   $('cart').innerHTML = chosen().map(i => `<div class="dish"><span>${i.q} × ${esc(i.n)}</span><b>${rs(i.p * i.q)}</b></div>`).join('') || '<small>Tap + to add dishes.</small>';
-  $('total').textContent = 'Total ' + rs(total());
+  $('total').textContent = rs(total());
   const count = chosen().reduce((t, i) => t + i.q, 0);
-  $('bar').hidden = !count;
-  $('bar').textContent = `${count} item${count > 1 ? 's' : ''} · ${rs(total())} · Checkout`;
+  $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
 }
 
 document.addEventListener('click', e => {
@@ -40,7 +39,6 @@ document.addEventListener('click', e => {
 });
 $('find').addEventListener('input', draw);
 $('form').addEventListener('input', () => say());
-$('bar').onclick = () => $('form').scrollIntoView({ behavior: 'smooth' });
 $('phone').addEventListener('input', () => {
   let d = $('phone').value.replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
@@ -48,12 +46,15 @@ $('phone').addEventListener('input', () => {
   $('phone').value = d.slice(0, 10);
 });
 
+const need = (id, text) => { say(text); $(id).focus(); $(id).scrollIntoView({ block: 'center' }) };
+
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('name').value.trim(), phone = $('phone').value, location = $('location').value.trim(), items = chosen();
   if (!items.length) return say('Add at least one dish.');
-  if (!name || !location) return say('Enter your name and delivery location.');
-  if (!/^\d{10}$/.test(phone)) return say('Enter a 10-digit phone number.');
+  if (!name) return need('name', 'Enter your name.');
+  if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
+  if (!location) return need('location', 'Enter your delivery location.');
   if (!online) return say('You are offline. Check your internet and try again.');
   const payment = $('payment').value, amount = total();
   $('send').disabled = true; say('Sending your order…');
@@ -68,6 +69,7 @@ $('form').addEventListener('submit', async e => {
 });
 $('again').onclick = () => { $('done').hidden = true; $('shop').hidden = false };
 
+$('count').textContent = '0 items'; $('total').textContent = rs(0);
 const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
 if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
