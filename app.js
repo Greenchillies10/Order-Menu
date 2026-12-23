@@ -7,7 +7,10 @@ const say = t => $('msg').textContent = t || '';
 let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
 
 const available = id => menu[id] && menu[id].inStock !== false;
-const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: menu[id].n, p: Number(menu[id].p), q }));
+// "Chicken" appears in several categories, so repeated names carry their category.
+const label = m => Object.values(menu).filter(x => x.n === m.n).length > 1 ? `${m.n} (${m.c})` : m.n;
+const order = m => m.o ?? Infinity;
+const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q }));
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
 function draw() {
@@ -15,13 +18,16 @@ function draw() {
   const f = $('find').value.trim().toLowerCase();
   const dishes = Object.entries(menu)
     .filter(([, m]) => (m.n + ' ' + m.c).toLowerCase().includes(f))
-    .sort(([, a], [, b]) => String(a.c).localeCompare(String(b.c)) || String(a.n).localeCompare(String(b.n)));
+    .sort(([, a], [, b]) => order(a) - order(b));
+  // Categories follow the printed menu, including dishes added later.
+  const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
+  dishes.sort(([, a], [, b]) => categories.indexOf(a.c) - categories.indexOf(b.c) || order(a) - order(b));
   let last;
   $('menu').innerHTML = dishes.map(([id, m]) => {
     const head = m.c === last ? '' : `<div class="cat">${esc(last = m.c)}</div>`;
     const q = cart[id] || 0, out = !available(id);
     const controls = out ? '<small>Out of stock</small>'
-      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(m.n)}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(m.n)}">+</button></span>`;
+      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
     return head + `<div class="dish${out ? ' out' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   $('cart').innerHTML = chosen().map(i => `<div class="dish"><span>${i.q} × ${esc(i.n)}</span><b>${rs(i.p * i.q)}</b></div>`).join('') || '<small>Tap + to add dishes.</small>';
