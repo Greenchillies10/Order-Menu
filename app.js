@@ -1,0 +1,85 @@
+import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+const say = t => $('msg').textContent = t || '';
+let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
+
+const available = id => menu[id] && menu[id].inStock !== false;
+const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: menu[id].n, p: Number(menu[id].p), q }));
+const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
+
+function draw() {
+  if (!loaded) return;
+  const f = $('find').value.trim().toLowerCase();
+  const dishes = Object.entries(menu)
+    .filter(([, m]) => (m.n + ' ' + m.c).toLowerCase().includes(f))
+    .sort(([, a], [, b]) => String(a.c).localeCompare(String(b.c)) || String(a.n).localeCompare(String(b.n)));
+  let last;
+  $('menu').innerHTML = dishes.map(([id, m]) => {
+    const head = m.c === last ? '' : `<div class="cat">${esc(last = m.c)}</div>`;
+    const q = cart[id] || 0, out = !available(id);
+    const controls = out ? '<small>Out of stock</small>'
+      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(m.n)}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(m.n)}">+</button></span>`;
+    return head + `<div class="dish${out ? ' out' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
+  }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
+  $('cart').innerHTML = chosen().map(i => `<div class="dish"><span>${i.q} × ${esc(i.n)}</span><b>${rs(i.p * i.q)}</b></div>`).join('') || '<small>Tap + to add dishes.</small>';
+  $('total').textContent = 'Total ' + rs(total());
+  const count = chosen().reduce((t, i) => t + i.q, 0);
+  $('bar').hidden = !count;
+  $('bar').textContent = `${count} item${count > 1 ? 's' : ''} · ${rs(total())} · Checkout`;
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-d]');
+  if (!b) return;
+  const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
+  if (q && available(id)) cart[id] = q; else delete cart[id];
+  say(); draw();
+});
+$('find').addEventListener('input', draw);
+$('form').addEventListener('input', () => say());
+$('bar').onclick = () => $('form').scrollIntoView({ behavior: 'smooth' });
+$('phone').addEventListener('input', () => {
+  let d = $('phone').value.replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d[0] === '0') d = d.slice(1);
+  $('phone').value = d.slice(0, 10);
+});
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('name').value.trim(), phone = $('phone').value, location = $('location').value.trim(), items = chosen();
+  if (!items.length) return say('Add at least one dish.');
+  if (!name || !location) return say('Enter your name and delivery location.');
+  if (!/^\d{10}$/.test(phone)) return say('Enter a 10-digit phone number.');
+  if (!online) return say('You are offline. Check your internet and try again.');
+  const payment = $('payment').value, amount = total();
+  $('send').disabled = true; say('Sending your order…');
+  try {
+    await api.set(api.push(api.ref(database, ORDERS_PATH)),
+      { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() });
+    $('summary').textContent = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
+    cart = {}; say(); draw();
+    $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+  } catch { say('Your order was not sent. Please try again.') }
+  $('send').disabled = false;
+});
+$('again').onclick = () => { $('done').hidden = true; $('shop').hidden = false };
+
+const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
+if (!isConfigured()) closed('Online ordering is not open yet.');
+else try {
+  const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
+  api = db;
+  database = db.getDatabase(app.initializeApp(firebaseConfig));
+  db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
+  db.onValue(db.ref(database, MENU_PATH), s => {
+    menu = s.val() || {}; loaded = true;
+    const gone = Object.keys(cart).filter(id => !available(id));
+    gone.forEach(id => delete cart[id]);
+    if (gone.length) say('A dish in your order just went out of stock and was removed.');
+    draw();
+  }, () => closed('The menu could not be loaded.'));
+} catch { closed('Could not connect. Check your internet and reload the page.') }

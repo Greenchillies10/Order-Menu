@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Order Online</title>
+<meta name="theme-color" content="#14603a">
+<style>
+:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:12px 12px 90px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}
+.go{background:var(--leaf);border-color:var(--leaf);color:var(--on);width:100%}
+.cat{color:var(--leaf);font-weight:800;padding:12px 0 4px;border-bottom:1px solid var(--line)}
+.dish{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.dish span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.qty{display:flex;align-items:center;gap:6px;flex:none}.qty button{width:44px;padding:0}.qty b{min-width:1.6em;text-align:center}
+.out{opacity:.45}small{display:block;color:var(--mute)}.total{font-size:1.5rem;font-weight:800;margin:8px 0}
+#msg{color:var(--red)}[hidden]{display:none!important}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:596px;margin:auto}
+#done{text-align:center;padding:30px 16px}#done h2{font-size:1.8rem;color:var(--leaf)}
+</style>
+<main>
+<h1>Order Online</h1>
+<div id="shop">
+ <div class="box"><input id="find" type="search" placeholder="Search dishes" aria-label="Search dishes"><div id="menu"><small>Loading the menu…</small></div></div>
+ <form class="box" id="form" novalidate><h2>Your order</h2><div id="cart"></div><div class="total" id="total"></div>
+  <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
+  <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
+  <select id="payment" aria-label="Payment mode"><option>Cash</option><option>UPI</option></select>
+  <div id="msg" role="status"></div>
+  <button class="go" id="send">Place order</button></form>
+ <button class="go" id="bar" hidden></button>
+</div>
+<div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><button class="go" id="again">Order something else</button></div>
+</main>
+<script type="module" src="app.js"></script>
+</html>
