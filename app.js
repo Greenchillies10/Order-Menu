@@ -6,7 +6,7 @@ const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const say = t => $('msg').textContent = t || '';
 let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
 
-const available = id => menu[id] && menu[id].inStock !== false;
+const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
 // "Chicken" appears in several categories, so repeated names carry their category.
 const label = m => Object.values(menu).filter(x => x.n === m.n).length > 1 ? `${m.n} (${m.c})` : m.n;
 const order = m => m.o ?? Infinity;
@@ -17,7 +17,7 @@ function draw() {
   if (!loaded) return;
   const f = $('find').value.trim().toLowerCase();
   const dishes = Object.entries(menu)
-    .filter(([, m]) => (m.n + ' ' + m.c).toLowerCase().includes(f))
+    .filter(([, m]) => !m.catOff && (m.n + ' ' + m.c).toLowerCase().includes(f))
     .sort(([, a], [, b]) => order(a) - order(b));
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
@@ -65,8 +65,10 @@ $('form').addEventListener('submit', async e => {
   const payment = $('payment').value, amount = total();
   $('send').disabled = true; say('Sending your order…');
   try {
-    await api.set(api.push(api.ref(database, ORDERS_PATH)),
-      { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() });
+    const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
+    const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
+    // Database rules published before orderType existed reject the extra field.
+    await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
     $('summary').textContent = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
     cart = {}; say(); draw();
     $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0);
