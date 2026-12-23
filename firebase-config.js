@@ -2,8 +2,8 @@
 // databaseURL must be the full address shown in Firebase console > Realtime Database > Data.
 export const firebaseConfig = {
   apiKey: "AIzaSyAxcNH8_fIB078claeuL6dCSL9S6CZ26HQ",
-  authDomain: "firebaseapp.com",
-  databaseURL: "https://firebasedatabase.app",
+  authDomain: "order-counter-a669b.firebaseapp.com",
+  databaseURL: "https://order-counter-a669b-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "order-counter-a669b",
   storageBucket: "order-counter-a669b.firebasestorage.app",
   messagingSenderId: "683932127652",
