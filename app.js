@@ -159,7 +159,7 @@ const DONE = 'confirmedOrder';
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
-  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + row('Grand Total', rs(o.amount), 'grand');
+  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + (o.note ? row('Note', o.note) : '') + row('Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
   $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
@@ -181,10 +181,12 @@ $('form').addEventListener('submit', async e => {
   $('send').disabled = true; say('Sending your order…');
   try {
     const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
+    const note = $('note').value.trim().slice(0, 200);
+    if (note) order.note = note;
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     // Database rules published before orderType existed reject the extra field.
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
-    const receipt = JSON.stringify({ name, phone, location, payment, items, amount });
+    const receipt = JSON.stringify({ name, phone, location, payment, items, amount, note });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);

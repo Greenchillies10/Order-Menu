@@ -45,6 +45,7 @@ body.searching{padding-bottom:50vh}
   <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
   <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
+  <input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)">
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
   <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div></div></form>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
@@ -68,5 +69,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </html>
