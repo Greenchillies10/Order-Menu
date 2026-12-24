@@ -153,7 +153,13 @@ document.addEventListener('visibilitychange', gate);
 
 // The confirmation is kept for this tab, so a refresh does not bring back the order form.
 const DONE = 'confirmedOrder';
-const showDone = text => { $('summary').textContent = text; $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0) };
+const showDone = saved => {
+  const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
+  let o; try { o = JSON.parse(saved) } catch {}
+  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + row('Grand Total', rs(o.amount), 'grand');
+  else $('summary').textContent = saved;
+  $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+};
 try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
 
 const need = (id, text) => { say(text); $(id).focus(); $(id).scrollIntoView({ block: 'center' }) };
@@ -167,14 +173,15 @@ $('form').addEventListener('submit', async e => {
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
   if (!location) return need('location', 'Enter your delivery location.');
   if (!online) return say('You are offline. Check your internet and try again.');
-  const payment = $('payment').value, amount = total();
+  const payment = document.querySelector('[name=pay]:checked')?.value, amount = total();
+  if (!payment) return need('payment', 'Please choose Cash or UPI to place your order.');
   $('send').disabled = true; say('Sending your order…');
   try {
     const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     // Database rules published before orderType existed reject the extra field.
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
-    const receipt = [`Name: ${name}`, `Phone: ${phone}`, `Location: ${location}`, `Payment: ${payment}`, '', ...items.map(i => `${i.q} × ${i.n}: ${rs(i.p * i.q)}`), '', `Grand Total: ${rs(amount)}`].join('\n');
+    const receipt = JSON.stringify({ name, phone, location, payment, items, amount });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
