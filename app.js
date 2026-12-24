@@ -72,15 +72,62 @@ $('phone').addEventListener('input', () => {
   $('phone').value = d.slice(0, 10);
 });
 
+// ---- Sunday location gate and Call Shop button. Days are counted in India time.
+const CONFIG_PATH = 'public_config';
+let config = null, clockOffset = 0, checked = '';
+const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const isSunday = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(Date.now() + clockOffset) === 'Sun';
+// 'open', 'locked' (Sunday, confirmed place), 'check', 'wrong', 'closed' or 'wait' (Sunday, settings not loaded yet).
+function view() {
+  if (!isSunday()) return 'open';
+  if (!config) return 'wait';
+  if (config.sundayAll) return 'open';
+  const place = String(config.sundayPlace || '').trim();
+  if (!config.sundaySpecial || !place) return 'closed';
+  return !checked ? 'check' : same(checked, place) ? 'locked' : 'wrong';
+}
+const GATE = {
+  wait: 'Loading…',
+  check: '',
+  wrong: 'Delivery not available today to this location. We reopen on Monday!',
+  closed: 'Online Orders are closed on Sundays. We reopen Monday!'
+};
+function gate() {
+  const v = view(), active = v === 'open' || v === 'locked';
+  $('shop').hidden = !active || !$('done').hidden;
+  $('gate').hidden = active || !$('done').hidden;
+  if (!active) {
+    $('gateText').textContent = GATE[v]; $('gateText').hidden = !GATE[v];
+    $('check').hidden = v !== 'check'; $('again').hidden = v !== 'wrong';
+  }
+  const box = $('location');
+  if (v === 'locked') { box.value = config.sundayPlace.trim(); box.readOnly = true }
+  else if (box.readOnly) { box.value = ''; box.readOnly = false }
+  const tel = String(config?.phone || '').replace(/[^\d+]/g, '');
+  $('call').hidden = !active || !tel;
+  if (tel) $('call').href = 'tel:' + tel; else $('call').removeAttribute('href');
+  return active;
+}
+$('check').addEventListener('submit', e => {
+  e.preventDefault();
+  checked = $('area').value.trim();
+  if (checked) gate(); else $('area').focus();
+});
+$('again').onclick = () => { checked = ''; $('area').value = ''; gate(); $('area').focus() };
+// A page left open moves into or out of Sunday without a reload.
+setInterval(gate, 30000);
+document.addEventListener('visibilitychange', gate);
+
 // The confirmation is kept for this tab, so a refresh does not bring back the order form.
 const DONE = 'confirmedOrder';
-const showDone = text => { $('summary').textContent = text; $('shop').hidden = true; $('done').hidden = false; scrollTo(0, 0) };
+const showDone = text => { $('summary').textContent = text; $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0) };
 try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
 
 const need = (id, text) => { say(text); $(id).focus(); $(id).scrollIntoView({ block: 'center' }) };
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
+  if (!gate()) return;
   const name = $('name').value.trim(), phone = $('phone').value, location = $('location').value.trim(), items = chosen();
   if (!items.length) return say('Add at least one dish.');
   if (!name) return need('name', 'Enter your name.');
@@ -107,14 +154,21 @@ $('close').onclick = () => {
   setTimeout(() => { $('closeMsg').hidden = false; $('close').hidden = true }, 300);
 };
 
+gate();
 $('count').textContent = '0 items'; $('total').textContent = rs(0);
-const closed = text => { $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true };
+const closed = text => {
+  $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true;
+  if (view() === 'wait') $('gateText').textContent = text;
+};
 if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
+  db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
+  // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate() }, () => { config = {}; gate() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
