@@ -27,6 +27,7 @@ input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}
 body.searching{padding-bottom:50vh}
 .call{display:block;text-align:center;text-decoration:none;font-weight:600;color:var(--leaf);background:var(--card);border:1px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:12px}
 .link{border:0;background:none;text-decoration:underline;color:var(--leaf);padding:8px 0}#area{text-overflow:ellipsis}input[readonly]{opacity:.7}
+.subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
 </style>
 <main>
@@ -40,9 +41,9 @@ body.searching{padding-bottom:50vh}
   <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
   <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
-  <select id="payment" aria-label="Payment mode"><option>Cash</option><option>UPI</option></select></form>
+  <select id="payment" aria-label="Payment mode"><option>Cash</option><option>UPI</option></select>
+  <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div></div></form>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
- <div class="box"><h2>Your items</h2><div id="cart"></div></div>
  <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="submit" form="form">Place Order</button></div></div>
 </div>
 <div class="box" id="done" hidden><h2>Order Received!</h2><p id="summary"></p><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
@@ -62,5 +63,6 @@ find.addEventListener('blur', () => setTimeout(() => {
 // Tapping × keeps the keyboard open.
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
-<script type="module" src="app.js?v=6"></script>
+<script src="toast.js"></script>
+<script type="module" src="app.js?v=7"></script>
 </html>

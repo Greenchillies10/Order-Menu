@@ -20,6 +20,20 @@ const matches=(name,category,query)=>{
 };
 const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
 let opened = new Set(), wasSearching = false;
+// Cart lines read as the full dish: "Veg" under "Veg Noodles" shows as "Veg Noodles".
+const fullName = m => {
+  const base = String(m.c || '').replace(/^(non[- ]?)?veg\s+/i, '');
+  return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
+};
+const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
+function drawCart() {
+  const items = chosen();
+  $('cartBox').hidden = !items.length;
+  $('cart').innerHTML = items.map(({ id, p, q }) => {
+    const name = esc(cartName(menu[id]));
+    return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
+  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
+}
 
 function draw() {
   if (!loaded) return;
@@ -43,7 +57,7 @@ function draw() {
     const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
-  $('cart').innerHTML = chosen().map(i => `<div class="dish"><span>${i.q} × ${esc(i.n)}</span><b>${rs(i.p * i.q)}</b></div>`).join('') || '<small>Tap + to add dishes.</small>';
+  drawCart();
   $('total').textContent = rs(total());
   const count = chosen().reduce((t, i) => t + i.q, 0);
   $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
@@ -54,7 +68,10 @@ document.addEventListener('click', e => {
   if (!b) return;
   const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
   if (q && available(id)) cart[id] = q; else delete cart[id];
+  // Keeps the menu still under the finger when the cart above it grows or shrinks.
+  const inMenu = !!b.closest('#menu'), before = $('menu').getBoundingClientRect().top;
   say(); draw();
+  if (inMenu) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 $('find').addEventListener('input', draw);
 document.addEventListener('click', e => {
@@ -77,10 +94,23 @@ const CONFIG_PATH = 'public_config';
 let config = null, clockOffset = 0, checked = '';
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const isSunday = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(Date.now() + clockOffset) === 'Sun';
-// 'open', 'locked' (Sunday, confirmed place), 'check', 'wrong', 'closed' or 'wait' (Sunday, settings not loaded yet).
+const minutes = t => /^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
+const clock = t => { const m = minutes(t); return `${Math.floor(m / 60) % 12 || 12}:${t.slice(3)} ${m < 720 ? 'AM' : 'PM'}` };
+// A closing time earlier than the opening time runs past midnight.
+function withinHours() {
+  const from = minutes(config.openTime), to = minutes(config.closeTime);
+  if (!config.hoursOn || from === null || to === null || from === to) return true;
+  const now = minutes(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now() + clockOffset));
+  return from < to ? now >= from && now < to : now >= from || now < to;
+}
+// 'open', 'locked' (Sunday, confirmed place), 'check', 'wrong', 'closed' (Sunday), 'hours' or 'wait' (settings not loaded yet).
 function view() {
-  if (!isSunday()) return 'open';
   if (!config) return 'wait';
+  const day = dayView();
+  return day !== 'closed' && !withinHours() ? 'hours' : day;
+}
+function dayView() {
+  if (!isSunday()) return 'open';
   if (config.sundayAll) return 'open';
   const place = String(config.sundayPlace || '').trim();
   if (!config.sundaySpecial || !place) return 'closed';
@@ -97,7 +127,8 @@ function gate() {
   $('shop').hidden = !active || !$('done').hidden;
   $('gate').hidden = active || !$('done').hidden;
   if (!active) {
-    $('gateText').textContent = GATE[v]; $('gateText').hidden = !GATE[v];
+    const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : GATE[v];
+    $('gateText').textContent = text; $('gateText').hidden = !text;
     $('check').hidden = v !== 'check'; $('again').hidden = v !== 'wrong';
   }
   const box = $('location');
