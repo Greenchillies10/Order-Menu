@@ -26,14 +26,13 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
-const fee = () => config?.deliveryOn && Number(config.deliveryFee) > 0 ? Number(config.deliveryFee) : 0;
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
   $('cart').innerHTML = items.map(({ id, p, q }) => {
     const name = esc(cartName(menu[id]));
     return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
-  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>` + (fee() ? `<div class="subtotal"><span>Delivery Charge</span><span>${rs(fee())}</span></div>` : '');
+  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
 }
 
 function draw() {
@@ -59,7 +58,7 @@ function draw() {
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   drawCart();
-  $('total').textContent = rs(total() + (chosen().length ? fee() : 0));
+  $('total').textContent = rs(total());
   const count = chosen().reduce((t, i) => t + i.q, 0);
   $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
 }
@@ -168,8 +167,7 @@ $('form').addEventListener('submit', async e => {
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
   if (!location) return need('location', 'Enter your delivery location.');
   if (!online) return say('You are offline. Check your internet and try again.');
-  const payment = $('payment').value, delivery = fee(), amount = total() + delivery;
-  if (delivery) items.push({ id: 'delivery', n: 'Delivery Charge', p: delivery, q: 1 });
+  const payment = $('payment').value, amount = total();
   $('send').disabled = true; say('Sending your order…');
   try {
     const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
