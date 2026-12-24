@@ -26,13 +26,14 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
+const fee = () => config?.deliveryOn && Number(config.deliveryFee) > 0 ? Number(config.deliveryFee) : 0;
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
   $('cart').innerHTML = items.map(({ id, p, q }) => {
     const name = esc(cartName(menu[id]));
     return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
-  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
+  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>` + (fee() ? `<div class="subtotal"><span>Delivery Charge</span><span>${rs(fee())}</span></div>` : '');
 }
 
 function draw() {
@@ -58,7 +59,7 @@ function draw() {
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   drawCart();
-  $('total').textContent = rs(total());
+  $('total').textContent = rs(total() + (chosen().length ? fee() : 0));
   const count = chosen().reduce((t, i) => t + i.q, 0);
   $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
 }
@@ -106,6 +107,7 @@ function withinHours() {
 // 'open', 'locked' (Sunday, confirmed place), 'check', 'wrong', 'closed' (Sunday), 'hours' or 'wait' (settings not loaded yet).
 function view() {
   if (!config) return 'wait';
+  if (config.paused) return 'paused';
   const day = dayView();
   return day !== 'closed' && !withinHours() ? 'hours' : day;
 }
@@ -119,6 +121,7 @@ function dayView() {
 const GATE = {
   wait: 'Loading…',
   check: '',
+  paused: 'Online orders are temporarily paused due to high rush. Please check back shortly!',
   wrong: 'Delivery not available today to this location. We reopen on Monday!',
   closed: 'Online Orders are closed on Sundays. We reopen Monday!'
 };
@@ -165,14 +168,15 @@ $('form').addEventListener('submit', async e => {
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
   if (!location) return need('location', 'Enter your delivery location.');
   if (!online) return say('You are offline. Check your internet and try again.');
-  const payment = $('payment').value, amount = total();
+  const payment = $('payment').value, delivery = fee(), amount = total() + delivery;
+  if (delivery) items.push({ id: 'delivery', n: 'Delivery Charge', p: delivery, q: 1 });
   $('send').disabled = true; say('Sending your order…');
   try {
     const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
     const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
     // Database rules published before orderType existed reject the extra field.
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
-    const receipt = `Thank you, ${name}. Total ${rs(amount)}, payment by ${payment}. Delivery to ${location}.`;
+    const receipt = [`Name: ${name}`, `Phone: ${phone}`, `Location: ${location}`, `Payment: ${payment}`, '', ...items.map(i => `${i.q} × ${i.n}: ${rs(i.p * i.q)}`), '', `Grand Total: ${rs(amount)}`].join('\n');
     try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
@@ -199,7 +203,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw() }, () => { config = {}; gate() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
