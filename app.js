@@ -1,10 +1,11 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
+import { createNotifier } from './push.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const say = t => $('msg').textContent = t || '';
-let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null;
+let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null, notify = () => {};
 
 const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
 // "Chicken" appears in several categories, so repeated names carry their category.
@@ -183,7 +184,11 @@ $('form').addEventListener('submit', async e => {
     const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
     const note = $('note').value.trim().slice(0, 200);
     if (note) order.note = note;
-    const send = data => api.set(api.push(api.ref(database, ORDERS_PATH)), data);
+    // The counter phone is told only after the order is saved; this never delays the customer.
+    const send = data => {
+      const ref = api.push(api.ref(database, ORDERS_PATH));
+      return api.set(ref, data).then(() => notify({ orderId: ref.key, ...data }));
+    };
     // Database rules published before orderType existed reject the extra field.
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
     const receipt = JSON.stringify({ name, phone, location, payment, items, amount, note });
@@ -210,6 +215,7 @@ else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
+  notify = createNotifier(db, database);
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
