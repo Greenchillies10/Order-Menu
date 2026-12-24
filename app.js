@@ -1,5 +1,6 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
+import { cartBar } from './cartbar.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -27,9 +28,13 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
+const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
+drawer.footer.append($('send'));
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
+  // The drawer names the category on every line, as in "Veg (Veg Noodles)".
+  drawer.update(items.map(({ id, p, q }) => ({ name: `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
   $('cart').innerHTML = items.map(({ id, p, q }) => {
     const name = esc(cartName(menu[id]));
     return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
@@ -59,9 +64,6 @@ function draw() {
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   drawCart();
-  $('total').textContent = rs(total());
-  const count = chosen().reduce((t, i) => t + i.q, 0);
-  $('count').textContent = `${count} item${count === 1 ? '' : 's'}`;
 }
 
 document.addEventListener('click', e => {
@@ -70,9 +72,9 @@ document.addEventListener('click', e => {
   const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
   if (q && available(id)) cart[id] = q; else delete cart[id];
   // Keeps the menu still under the finger when the cart above it grows or shrinks.
-  const inMenu = !!b.closest('#menu'), before = $('menu').getBoundingClientRect().top;
+  const keep = !!b.closest('#menu, #cartSheet'), before = $('menu').getBoundingClientRect().top;
   say(); draw();
-  if (inMenu) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
+  if (keep) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 $('find').addEventListener('input', draw);
 document.addEventListener('click', e => {
@@ -85,7 +87,10 @@ document.addEventListener('click', e => {
   const now = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
   if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
 });
-$('form').addEventListener('input', () => say());
+$('form').addEventListener('input', e => {
+  say();
+  (e.target.closest('#payment') || e.target).classList.remove('missing');
+});
 $('phone').addEventListener('input', () => {
   let d = $('phone').value.replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
@@ -133,6 +138,7 @@ function gate() {
   $('shop').hidden = !active || !$('done').hidden;
   $('gate').hidden = active || !$('done').hidden;
   if (!active) {
+    drawer.close();
     const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : GATE[v];
     $('gateText').textContent = text; $('gateText').hidden = !text;
     $('check').hidden = v !== 'check'; $('again').hidden = v !== 'wrong';
@@ -162,11 +168,21 @@ const showDone = saved => {
   let o; try { o = JSON.parse(saved) } catch {}
   if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + (o.note ? row('Note', o.note) : '') + row('Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
-  $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
+  drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
 try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
 
-const need = (id, text) => { say(text); $(id).focus(); $(id).scrollIntoView({ block: 'center' }) };
+const need = (id, text) => {
+  drawer.close(); say(text);
+  $(id).classList.add('missing');
+  $(id).focus({ preventScroll: true });
+  $(id).scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+// The drawer button says when something above still has to be filled in.
+function sendLabel() {
+  const ready = $('name').value.trim() && /^\d{10}$/.test($('phone').value) && $('location').value.trim() && document.querySelector('[name=pay]:checked');
+  $('send').textContent = ready ? 'Place Order' : 'Scroll to Details';
+}
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -205,7 +221,6 @@ $('close').onclick = () => {
 };
 
 gate();
-$('count').textContent = '0 items'; $('total').textContent = rs(0);
 const closed = text => {
   $('menu').innerHTML = `<small>${text}</small>`; $('send').disabled = true;
   if (view() === 'wait') $('gateText').textContent = text;

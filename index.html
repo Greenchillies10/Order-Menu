@@ -8,7 +8,7 @@
 :root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:620px;margin:auto;padding:12px 12px 130px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
+main{max-width:620px;margin:auto;padding:12px 12px 140px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
 input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}
@@ -33,6 +33,7 @@ body.searching{padding-bottom:50vh}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
+.missing{outline:3px solid var(--red);outline-offset:2px}
 </style>
 <main>
 <h1>Order Online</h1>
@@ -49,7 +50,8 @@ body.searching{padding-bottom:50vh}
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
   <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div></div></form>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
- <div id="bar"><div id="msg" role="status"></div><div class="barrow"><span><small id="count"></small><b class="total" id="total"></b></span><button class="go" id="send" type="submit" form="form">Place Order</button></div></div>
+ <div id="msg" role="status"></div>
+ <button class="go" id="send" type="submit" form="form">Place Order</button>
 </div>
 <div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
 </main>
@@ -69,5 +71,5 @@ find.addEventListener('blur', () => setTimeout(() => {
 document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </html>
