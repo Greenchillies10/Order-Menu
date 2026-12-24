@@ -30,6 +30,25 @@ const fullName = m => {
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
 const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
 drawer.footer.append($('send'));
+// The same cooking note as on the page, also offered just above the drawer's button.
+const drawerNote = $('note').cloneNode();
+drawerNote.id = 'drawerNote';
+$('send').before(drawerNote);
+drawerNote.addEventListener('input', () => { $('note').value = drawerNote.value });
+$('note').addEventListener('input', () => { drawerNote.value = $('note').value });
+drawerNote.value = $('note').value;
+// Keeps the note and the button above the on-screen keyboard.
+const fitDrawer = () => {
+  const view = window.visualViewport, sheet = $('cartSheet'), typing = document.activeElement === drawerNote;
+  if (!view) return;
+  Object.assign(sheet.style, typing ? { top: view.offsetTop + 'px', height: view.height + 'px', bottom: 'auto' } : { top: '', height: '', bottom: '' });
+  sheet.firstChild.style.maxHeight = typing ? '100%' : '';
+};
+window.visualViewport?.addEventListener('resize', fitDrawer);
+window.visualViewport?.addEventListener('scroll', fitDrawer);
+drawerNote.addEventListener('focus', fitDrawer);
+// Waits so that a tap on the button lands before the drawer moves back.
+drawerNote.addEventListener('blur', () => setTimeout(fitDrawer, 200));
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
