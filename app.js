@@ -42,7 +42,7 @@ function draw() {
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
   // Clearing a search folds the list again, leaving categories with selected dishes open.
-  if (wasSearching && !searching) opened = new Set(categories.filter(catQty));
+  if (wasSearching && !searching) opened = new Set(categories.filter(catQty).slice(0, 1));
   wasSearching = searching;
   const dishes = Object.entries(menu)
     .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
@@ -78,8 +78,11 @@ document.addEventListener('click', e => {
   const h = e.target.closest('[data-head]');
   if (e.target.closest('[data-clear]')) { $('find').value = ''; draw() }
   if (!h || wasSearching) return;
-  if (!opened.delete(h.dataset.head)) opened.add(h.dataset.head);
+  const name = h.dataset.head, top = h.getBoundingClientRect().top;
+  opened = new Set(opened.has(name) ? [] : [name]);
   draw();
+  const now = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
+  if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
 });
 $('form').addEventListener('input', () => say());
 $('phone').addEventListener('input', () => {
