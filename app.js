@@ -1,18 +1,23 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
-import { cartBar } from './cartbar.js?v=1';
+import { cartBar } from './cartbar.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const say = t => $('msg').textContent = t || '';
+// Custom items carry no price: the counter enters it before billing.
+let extra = [];
 let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null, notify = () => {};
 
 const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
 // "Chicken" appears in several categories, so repeated names carry their category.
 const label = m => Object.values(menu).filter(x => x.n === m.n).length > 1 ? `${m.n} (${m.c})` : m.n;
 const order = m => m.o ?? Infinity;
-const chosen = () => Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q }));
+const chosen = () => [...Object.entries(cart).map(([id, q]) => ({ id, n: label(menu[id]), p: Number(menu[id].p), q })), ...extra.map(x => ({ ...x, p: 0 }))];
+const isCustom = id => id.startsWith('custom-');
+const priceText = i => i.p > 0 ? rs(i.p * i.q) : 'Price at counter';
+const addCustom = (n, q) => { extra.push({ id: 'custom-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), n, q }); say(); draw() };
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
 // Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
@@ -28,35 +33,23 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
-const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
+const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel(), onCustom: (n, q) => addCustom(n, q) });
 drawer.footer.append($('send'));
 // The same cooking note as on the page, also offered just above the drawer's button.
 const drawerNote = $('note').cloneNode();
 drawerNote.id = 'drawerNote';
-$('send').before(drawerNote);
+drawer.sum.before(drawerNote);
 drawerNote.addEventListener('input', () => { $('note').value = drawerNote.value });
 $('note').addEventListener('input', () => { drawerNote.value = $('note').value });
 drawerNote.value = $('note').value;
-// Keeps the note and the button above the on-screen keyboard.
-const fitDrawer = () => {
-  const view = window.visualViewport, sheet = $('cartSheet'), typing = document.activeElement === drawerNote;
-  if (!view) return;
-  Object.assign(sheet.style, typing ? { top: view.offsetTop + 'px', height: view.height + 'px', bottom: 'auto' } : { top: '', height: '', bottom: '' });
-  sheet.firstChild.style.maxHeight = typing ? '100%' : '';
-};
-window.visualViewport?.addEventListener('resize', fitDrawer);
-window.visualViewport?.addEventListener('scroll', fitDrawer);
-drawerNote.addEventListener('focus', fitDrawer);
-// Waits so that a tap on the button lands before the drawer moves back.
-drawerNote.addEventListener('blur', () => setTimeout(fitDrawer, 200));
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
   // The drawer names the category on every line, as in "Veg (Veg Noodles)".
-  drawer.update(items.map(({ id, p, q }) => ({ name: `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
-  $('cart').innerHTML = items.map(({ id, p, q }) => {
-    const name = esc(cartName(menu[id]));
-    return `<div class="dish"><span>${q} × ${name}<small>${rs(p * q)}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
+  drawer.update(items.map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
+  $('cart').innerHTML = items.map(({ id, n, p, q }) => {
+    const name = esc(isCustom(id) ? n : cartName(menu[id]));
+    return `<div class="dish"><span>${q} × ${name}<small>${priceText({ p, q })}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
   }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
 }
 
@@ -88,8 +81,10 @@ function draw() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-d]');
   if (!b) return;
-  const id = b.dataset.id, q = Math.min(50, Math.max(0, (cart[id] || 0) + Number(b.dataset.d)));
-  if (q && available(id)) cart[id] = q; else delete cart[id];
+  const id = b.dataset.id, x = extra.find(i => i.id === id);
+  const q = Math.min(50, Math.max(0, (x ? x.q : cart[id] || 0) + Number(b.dataset.d)));
+  if (x) { if (q) x.q = q; else extra = extra.filter(i => i !== x) }
+  else if (q && available(id)) cart[id] = q; else delete cart[id];
   // Keeps the menu still under the finger when the cart above it grows or shrinks.
   const keep = !!b.closest('#menu, #cartSheet'), before = $('menu').getBoundingClientRect().top;
   say(); draw();
@@ -185,7 +180,7 @@ const DONE = 'confirmedOrder';
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
-  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, rs(i.p * i.q))).join('') + (o.note ? row('Note', o.note) : '') + row('Grand Total', rs(o.amount), 'grand');
+  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
@@ -228,7 +223,7 @@ $('form').addEventListener('submit', async e => {
     await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
     const receipt = JSON.stringify({ name, phone, location, payment, items, amount, note });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
-    cart = {}; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
   } catch { say('Your order was not sent. Please try again.') }
   $('send').disabled = false;

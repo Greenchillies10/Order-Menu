@@ -1,6 +1,6 @@
 // Floating cart bar and slide-up drawer. The same file is used by Order-Menu, Dine-In-Menu and Order-Counter.
 // It only draws: the + and - buttons carry the page's own data attributes, so the page's handlers do the work.
-export function cartBar({ host = document.body, onOpen = () => {} } = {}) {
+export function cartBar({ host = document.body, onOpen = () => {}, onCustom, unpricedText = 'Price at counter' } = {}) {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const rs = n => '₹' + Number(n).toLocaleString('en-IN');
   const style = document.createElement('style');
@@ -12,7 +12,8 @@ export function cartBar({ host = document.body, onOpen = () => {} } = {}) {
 #cartSheet .panel{display:flex;flex-direction:column;width:100%;max-width:620px;max-height:85vh;max-height:85dvh;margin:0 auto;background:var(--card);color:var(--ink);border-radius:16px 16px 0 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));transition:transform .25s}
 #cartSheet.off .panel{transform:translateY(100%)}
 #cartSheet .chead{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}#cartSheet h2{margin:0}#cartSheet .chead button{flex:none;min-height:44px}
-#cartSheet .lines{overflow:auto;overscroll-behavior:contain;min-height:0}
+#cartSheet .lines{overflow:auto;overscroll-behavior:contain;min-height:44px}#cartSheet .panel{overflow-y:auto}#cartSheet .cfoot{flex:none}
+#cartSheet .ccustom{padding:8px 0}#cartSheet .ccustom b{display:block;margin-bottom:4px}#cartSheet .ccustom div{display:flex;gap:6px}#cartSheet .ccustom input{margin:0;min-width:0;min-height:44px}#cartSheet .ccustom input:first-child{flex:1}#cartSheet .ccustom input:nth-child(2){flex:none;width:64px}#cartSheet .ccustom button{flex:none;min-height:44px}
 #cartSheet .cline{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}#cartSheet .cline>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
 #cartSheet .cline .cq{display:flex;align-items:center;gap:6px;flex:none}#cartSheet .cq button{width:44px;min-height:44px;padding:0}#cartSheet .cq b{min-width:1.6em;text-align:center}
 #cartSheet .csum{display:flex;justify-content:space-between;font-weight:800;font-size:1.2rem;padding:10px 0}
@@ -31,6 +32,36 @@ body.has-cart #toast{bottom:calc(var(--cart-bottom,10px) + 76px + env(safe-area-
   host.append(bar, sheet);
   const q = s => sheet.querySelector(s);
 
+  if (onCustom) {
+    const row = document.createElement('div');
+    row.className = 'ccustom';
+    row.innerHTML = '<b>+ Custom Item / Drink</b><div><input type="text" maxlength="60" placeholder="Item name" aria-label="Custom item name"><input type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="Custom item quantity"><button type="button">Add</button></div>';
+    q('.csum').before(row);
+    const [name, qty] = row.querySelectorAll('input');
+    const add = () => {
+      const n = name.value.trim(), count = Math.min(50, Math.floor(Number(qty.value)));
+      if (!n) return name.focus();
+      if (!(count >= 1)) return qty.focus();
+      name.value = ''; qty.value = 1;
+      onCustom(n, count);
+    };
+    row.querySelector('button').onclick = add;
+    row.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add() } });
+  }
+
+  // Keeps the box being typed in, and what is below it, above the on-screen keyboard.
+  const fit = () => {
+    const view = window.visualViewport, typing = sheet.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+    if (!view) return;
+    Object.assign(sheet.style, typing ? { top: view.offsetTop + 'px', height: view.height + 'px', bottom: 'auto' } : { top: '', height: '', bottom: '' });
+    sheet.firstChild.style.maxHeight = typing ? '100%' : '';
+  };
+  window.visualViewport?.addEventListener('resize', fit);
+  window.visualViewport?.addEventListener('scroll', fit);
+  sheet.addEventListener('focusin', fit);
+  // Waits so that a tap on a button lands before the drawer moves back.
+  sheet.addEventListener('focusout', () => setTimeout(fit, 200));
+
   const isOpen = () => !sheet.classList.contains('off');
   const close = () => { sheet.classList.add('off'); document.documentElement.style.overflow = '' };
   // Stopping the page from scrolling keeps the menu exactly where it was.
@@ -43,13 +74,14 @@ body.has-cart #toast{bottom:calc(var(--cart-bottom,10px) + 76px + env(safe-area-
   function update(lines, show = true) {
     const count = lines.reduce((t, i) => t + i.qty, 0), sum = lines.reduce((t, i) => t + i.price * i.qty, 0);
     const items = `${count} item${count === 1 ? '' : 's'}`, visible = show && count > 0;
-    bar.firstChild.textContent = `${items} · ${rs(sum)}`;
+    const unpriced = lines.some(i => !(i.price > 0));
+    bar.firstChild.textContent = `${items} · ${rs(sum)}${unpriced ? ' +' : ''}`;
     bar.classList.toggle('off', !visible);
     document.body.classList.toggle('has-cart', visible);
     q('h2').textContent = `Your Order (${items})`;
     q('.csum').lastChild.textContent = rs(sum);
-    q('.lines').innerHTML = lines.map(i => `<div class="cline"><span>${i.qty} × ${esc(i.name)}<small>${rs(i.price * i.qty)}</small></span><span class="cq"><button type="button" ${i.minus} aria-label="Remove one ${esc(i.name)}">−</button><b>${i.qty}</b><button type="button" ${i.plus} aria-label="Add one ${esc(i.name)}">+</button></span></div>`).join('');
+    q('.lines').innerHTML = lines.map(i => `<div class="cline"><span>${i.qty} × ${esc(i.name)}<small>${i.price > 0 ? rs(i.price * i.qty) : unpricedText}</small></span><span class="cq"><button type="button" ${i.minus} aria-label="Remove one ${esc(i.name)}">−</button><b>${i.qty}</b><button type="button" ${i.plus} aria-label="Add one ${esc(i.name)}">+</button></span></div>`).join('');
     if (!visible) close();
   }
-  return { update, open, close, isOpen, footer: q('.cfoot') };
+  return { update, open, close, isOpen, footer: q('.cfoot'), sum: q('.csum') };
 }
