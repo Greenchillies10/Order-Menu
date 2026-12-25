@@ -68,10 +68,12 @@ find.addEventListener('blur', () => setTimeout(() => {
   if (document.activeElement !== find && !find.value.trim()) document.body.classList.remove('searching');
 }, 300));
 // Tapping × keeps the keyboard open.
-// Tapping × keeps the keyboard open.
-document.querySelector('[data-clear]').addEventListener('mousedown', e => e.preventDefault());
+const clrBtn = document.querySelector('[data-clear]');
+if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
+<script src="phonecheck.js"></script>
 <script type="module" src="app.js?v=17"></script>
 </html>
+
 
