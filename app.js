@@ -1,6 +1,7 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
-import { cartBar } from './cartbar.js?v=2';
+import { cartBar, customBar } from './cartbar.js?v=3';
+import { orderTracker } from './tracker.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -34,7 +35,11 @@ const fullName = m => {
   return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
 };
 const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
-const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel(), onCustom: (n, q) => addCustom(n, q) });
+const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
+// Adding keeps the menu still while the cart above it grows.
+customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
+const track = orderTracker($('summary'));
+let orderId = '';
 drawer.footer.append($('send'));
 // The same cooking note as on the page, also offered just above the drawer's button.
 const drawerNote = $('note').cloneNode();
@@ -183,6 +188,7 @@ const showDone = saved => {
   let o; try { o = JSON.parse(saved) } catch {}
   if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand');
   else $('summary').textContent = saved;
+  orderId = o?.id || ''; track(orderId, api, database);
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
 try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
@@ -213,10 +219,26 @@ $('form').addEventListener('submit', async e => {
   const order = { name, phone, location, payment, items, total: amount };
   const note = $('note').value.trim().slice(0, 200);
   if (note) order.note = note;
+  if (gps) order.gps = gps;
   // Pay first, only when the counter has switched it on and every dish has a price.
   if (payment === 'UPI' && upiReady() && amount > 0 && items.every(i => i.p > 0)) { drawer.close(); say(); return payThenPlace(order) }
   await place(order);
 });
+
+// Optional current location, sent as a map link for the rider.
+let gps = '';
+const gpsButton = document.createElement('button');
+gpsButton.type = 'button'; gpsButton.style.cssText = 'width:100%;margin-bottom:8px';
+$('location').after(gpsButton);
+const setGps = (link, text) => { gps = link; gpsButton.disabled = false; gpsButton.textContent = text || (link ? '✓ Location added (tap to remove)' : '📍 Share Current Location (Optional)') };
+setGps('');
+gpsButton.onclick = () => {
+  if (gps) return setGps('');
+  const failed = () => setGps('', 'Location unavailable. Tap to retry, or just order');
+  if (!navigator.geolocation) return failed();
+  gpsButton.disabled = true; gpsButton.textContent = 'Getting your location…';
+  navigator.geolocation.getCurrentPosition(p => setGps(`https://www.google.com/maps?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`), failed, { enableHighAccuracy: true, timeout: 15000 });
+};
 
 const upiReady = () => config?.upiCheckoutEnabled === true && validUpiId(config.upiId);
 const payThenPlace = order => openUpi({
@@ -236,20 +258,23 @@ async function place(details) {
   try {
     const order = { ...details, createdAt: api.serverTimestamp() };
     const { name, phone, location, payment, items, total: amount, note = '' } = details;
+    let id = '';
     // The counter phone is told only after the order is saved; this never delays the customer.
     const send = data => {
       const ref = api.push(api.ref(database, ORDERS_PATH));
-      return api.set(ref, data).then(() => notify({ orderId: ref.key, ...data }));
+      return api.set(ref, data).then(() => { id = ref.key; notify({ orderId: ref.key, ...data }) });
     };
     const denied = e => /permission/i.test(e.message);
     // Older database rules reject upiRef, and older ones still reject orderType.
-    const { upiRef, ...plain } = order;
-    await send({ ...order, orderType: 'online' })
+    const attempt = order => { const { upiRef, ...plain } = order; return send({ ...order, orderType: 'online' })
       .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
-      .catch(e => { if (denied(e)) return send(plain); throw e });
-    const receipt = JSON.stringify({ name, phone, location, payment, items, amount, note });
+      .catch(e => { if (denied(e)) return send(plain); throw e }) };
+    // The location link is optional, so it never blocks an order.
+    const { gps: link, ...noGps } = order;
+    await attempt(order).catch(e => { if (link && denied(e)) return attempt(noGps); throw e });
+    const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
-    cart = {}; extra = []; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
   } catch { say('Your order was not sent. Please try again.') }
@@ -282,6 +307,7 @@ else try {
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   notify = createNotifier(db, database);
+  track(orderId, api, database);
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.

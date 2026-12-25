@@ -1,6 +1,6 @@
 // Floating cart bar and slide-up drawer. The same file is used by Order-Menu, Dine-In-Menu and Order-Counter.
 // It only draws: the + and - buttons carry the page's own data attributes, so the page's handlers do the work.
-export function cartBar({ host = document.body, onOpen = () => {}, onCustom, unpricedText = 'Price at counter' } = {}) {
+export function cartBar({ host = document.body, onOpen = () => {}, unpricedText = 'Price at counter' } = {}) {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const rs = n => '₹' + Number(n).toLocaleString('en-IN');
   const style = document.createElement('style');
@@ -13,7 +13,6 @@ export function cartBar({ host = document.body, onOpen = () => {}, onCustom, unp
 #cartSheet.off .panel{transform:translateY(100%)}
 #cartSheet .chead{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}#cartSheet h2{margin:0}#cartSheet .chead button{flex:none;min-height:44px}
 #cartSheet .lines{overflow:auto;overscroll-behavior:contain;min-height:44px}#cartSheet .panel{overflow-y:auto}#cartSheet .cfoot{flex:none}
-#cartSheet .ccustom{padding:8px 0}#cartSheet .ccustom b{display:block;margin-bottom:4px}#cartSheet .ccustom div{display:flex;gap:6px}#cartSheet .ccustom input{margin:0;min-width:0;min-height:44px}#cartSheet .ccustom input:first-child{flex:1}#cartSheet .ccustom input:nth-child(2){flex:none;width:64px}#cartSheet .ccustom button{flex:none;min-height:44px}
 #cartSheet .cline{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}#cartSheet .cline>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
 #cartSheet .cline .cq{display:flex;align-items:center;gap:6px;flex:none}#cartSheet .cq button{width:44px;min-height:44px;padding:0}#cartSheet .cq b{min-width:1.6em;text-align:center}
 #cartSheet .csum{display:flex;justify-content:space-between;font-weight:800;font-size:1.2rem;padding:10px 0}
@@ -31,23 +30,6 @@ body.has-cart #toast{bottom:calc(var(--cart-bottom,10px) + 76px + env(safe-area-
   sheet.innerHTML = '<div class="panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle"><div class="chead"><h2 id="cartTitle"></h2><button type="button" data-shut>✕ Close</button></div><div class="lines"></div><div class="cfoot"><div class="csum"><span>Subtotal</span><span></span></div></div></div>';
   host.append(bar, sheet);
   const q = s => sheet.querySelector(s);
-
-  if (onCustom) {
-    const row = document.createElement('div');
-    row.className = 'ccustom';
-    row.innerHTML = '<b>+ Custom Item / Drink</b><div><input type="text" maxlength="60" placeholder="Item name" aria-label="Custom item name"><input type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="Custom item quantity"><button type="button">Add</button></div>';
-    q('.csum').before(row);
-    const [name, qty] = row.querySelectorAll('input');
-    const add = () => {
-      const n = name.value.trim(), count = Math.min(50, Math.floor(Number(qty.value)));
-      if (!n) return name.focus();
-      if (!(count >= 1)) return qty.focus();
-      name.value = ''; qty.value = 1;
-      onCustom(n, count);
-    };
-    row.querySelector('button').onclick = add;
-    row.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add() } });
-  }
 
   // Keeps the box being typed in, and what is below it, above the on-screen keyboard.
   const fit = () => {
@@ -84,4 +66,26 @@ body.has-cart #toast{bottom:calc(var(--cart-bottom,10px) + 76px + env(safe-area-
     if (!visible) close();
   }
   return { update, open, close, isOpen, footer: q('.cfoot'), sum: q('.csum') };
+}
+// The "+ Custom Item / Drink" bar shown under the menu search box. Name and quantity only; the counter sets the price.
+export function customBar({ after, onAdd }) {
+  const style = document.createElement('style');
+  style.textContent = `.cbar{border:1px dashed var(--leaf);border-radius:8px;margin:0 0 8px}.cbar summary{cursor:pointer;min-height:44px;padding:10px 12px;font-weight:700;color:var(--leaf)}.cbar div{display:flex;gap:6px;padding:0 8px 8px}.cbar input{margin:0;min-width:0}.cbar div input:first-child{flex:1}.cbar div input:nth-child(2){flex:none;width:64px}.cbar button{flex:none}`;
+  document.head.append(style);
+  const box = document.createElement('details');
+  box.className = 'cbar';
+  box.innerHTML = '<summary>+ Custom Item / Drink (Unlisted Item)</summary><div><input type="text" maxlength="60" placeholder="Item name" aria-label="Custom item name"><input type="number" min="1" max="50" value="1" inputmode="numeric" aria-label="Custom item quantity"><button type="button">Add</button></div>';
+  after.after(box);
+  const [name, qty] = box.querySelectorAll('input'), button = box.querySelector('button');
+  const add = () => {
+    const n = name.value.trim(), count = Math.min(50, Math.floor(Number(qty.value)));
+    if (!n) return name.focus();
+    if (!(count >= 1)) return qty.focus();
+    name.value = ''; qty.value = 1;
+    onAdd(n, count);
+    button.textContent = 'Added ✓';
+    setTimeout(() => { button.textContent = 'Add' }, 1500);
+  };
+  button.onclick = add;
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add() } });
 }
