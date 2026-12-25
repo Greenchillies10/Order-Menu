@@ -1,6 +1,7 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar } from './cartbar.js?v=2';
+import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -209,25 +210,61 @@ $('form').addEventListener('submit', async e => {
   if (!online) return say('You are offline. Check your internet and try again.');
   const payment = document.querySelector('[name=pay]:checked')?.value, amount = total();
   if (!payment) return need('payment', 'Please choose Cash or UPI to place your order.');
+  const order = { name, phone, location, payment, items, total: amount };
+  const note = $('note').value.trim().slice(0, 200);
+  if (note) order.note = note;
+  // Pay first, only when the counter has switched it on and every dish has a price.
+  if (payment === 'UPI' && upiReady() && amount > 0 && items.every(i => i.p > 0)) { drawer.close(); say(); return payThenPlace(order) }
+  await place(order);
+});
+
+const upiReady = () => config?.upiCheckoutEnabled === true && validUpiId(config.upiId);
+const payThenPlace = order => openUpi({
+  upiId: config.upiId, amount: order.total, order,
+  onPaid: async state => {
+    if (!gate()) { closeUpi(); return false }
+    if (!online) { alert('You are offline. Check your internet and tap again.'); return false }
+    const sent = await place({ ...state.order, upiRef: state.ref });
+    if (sent) { forgetUpi(); closeUpi() } else alert('Your order was not sent. Please tap again. Do not pay twice.');
+    return sent;
+  }
+});
+
+async function place(details) {
   $('send').disabled = true; say('Sending your order…');
+  let sent = false;
   try {
-    const order = { name, phone, location, payment, items, total: amount, createdAt: api.serverTimestamp() };
-    const note = $('note').value.trim().slice(0, 200);
-    if (note) order.note = note;
+    const order = { ...details, createdAt: api.serverTimestamp() };
+    const { name, phone, location, payment, items, total: amount, note = '' } = details;
     // The counter phone is told only after the order is saved; this never delays the customer.
     const send = data => {
       const ref = api.push(api.ref(database, ORDERS_PATH));
       return api.set(ref, data).then(() => notify({ orderId: ref.key, ...data }));
     };
-    // Database rules published before orderType existed reject the extra field.
-    await send({ ...order, orderType: 'online' }).catch(e => { if (/permission/i.test(e.message)) return send(order); throw e });
+    const denied = e => /permission/i.test(e.message);
+    // Older database rules reject upiRef, and older ones still reject orderType.
+    const { upiRef, ...plain } = order;
+    await send({ ...order, orderType: 'online' })
+      .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
+      .catch(e => { if (denied(e)) return send(plain); throw e });
     const receipt = JSON.stringify({ name, phone, location, payment, items, amount, note });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; extra = []; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
+    sent = true;
   } catch { say('Your order was not sent. Please try again.') }
   $('send').disabled = false;
-});
+  return sent;
+}
+
+// After a reload in the middle of paying, the payment window comes back once settings are loaded.
+let resumed = false;
+function resumeUpi() {
+  const state = pendingUpi();
+  if (resumed || !state || !upiReady() || !gate()) return;
+  resumed = true;
+  payThenPlace(state.order);
+}
 $('close').onclick = () => {
   window.close();
   // Still here a moment later means the browser blocked closing the tab.
@@ -248,7 +285,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
