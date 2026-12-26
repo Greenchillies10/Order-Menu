@@ -5,7 +5,7 @@ import { orderTracker } from './tracker.js?v=4';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 import { menuCard } from './menucard.js?v=3';
-import { pickOnMap, inAppBrowser } from './mappick.js?v=2';
+import { pickOnMap, landmarkSearch, readMapLink, isPoint } from './mappick.js?v=3';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -230,6 +230,18 @@ const DONE = 'confirmedOrder', LAST = 'lastOrder';
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
 const validId = id => /^[\w-]{10,40}$/.test(id || '') ? id : '';
 let ownOrder = true;
+// Lets a home delivery customer send WhatsApp's own current location for this order.
+const wa = document.createElement('div');
+wa.hidden = true;
+wa.innerHTML = '<a class="go" target="_blank" rel="noopener" style="display:block;border-radius:8px;padding:12px;margin-top:8px;text-decoration:none;font-weight:700">📍 Share Live Location on WhatsApp</a><small>In WhatsApp, send this message, then tap 📎 → Location.</small>';
+$('close').before(wa);
+let waOrder = null;
+function showWa() {
+  let tel = String(config?.phone || '').replace(/\D/g, '').replace(/^0/, '');
+  if (tel.length === 10) tel = '91' + tel;
+  wa.hidden = !(waOrder && tel.length >= 11);
+  if (!wa.hidden) wa.firstChild.href = `https://wa.me/${tel}?text=${encodeURIComponent(`Hello, this is ${waOrder.name}. Order ID: ${waOrder.id}. I am sharing my delivery location.`)}`;
+}
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
@@ -240,6 +252,8 @@ const showDone = saved => {
   const pay = stored('orderPay:' + orderId);
   paidBy = o?.payment || pay?.payment || (pay?.paid ? 'UPI' : '');
   track(orderId, api, database, ownOrder);
+  waOrder = ownOrder && o?.deliveryMode === 'delivery' && orderId ? o : null;
+  showWa();
   // A refresh or a saved bookmark comes back to this order.
   if (orderId) history.replaceState(null, '', '?orderId=' + encodeURIComponent(orderId));
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
@@ -269,7 +283,7 @@ const need = (id, text) => {
 const mode = () => document.querySelector('[name=mode]:checked').value;
 const distance = () => {
   const c = shopCfg;
-  if (!gps || c?.lat == null || c.lng == null) return null;
+  if (!isPoint(gps) || c?.lat == null || c.lng == null) return null;
   const [a, b] = gps.split(',').map(Number), r = x => x * Math.PI / 180;
   const h = Math.sin(r(a - c.lat) / 2) ** 2 + Math.cos(r(c.lat)) * Math.cos(r(a)) * Math.sin(r(b - c.lng) / 2) ** 2;
   return Math.round(12742 * Math.asin(Math.sqrt(h)) * 100) / 100;
@@ -318,7 +332,7 @@ function showMode() {
   for (const r of document.querySelectorAll('[name=mode]')) r.disabled = !!lockedHostel && r.value !== 'hostel';
   $('hostelChips').hidden = !!lockedHostel;
   $('changeHostel').hidden = !lockedHostel;
-  $('location').hidden = gpsButton.hidden = mapButton.hidden = mode() !== 'delivery';
+  $('location').hidden = gpsButton.hidden = mapButton.hidden = places.hidden = mode() !== 'delivery';
   $('hostelBox').hidden = $('room').hidden = mode() !== 'hostel';
   sendLabel();
 }
@@ -339,7 +353,7 @@ $('form').addEventListener('submit', async e => {
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
   if (mode() === 'hostel' && !hostel()) return need('hostel', 'Enter your hostel name.');
   if (!location) return need('location', 'Enter your delivery address or landmark.');
-  if (mode() === 'delivery' && !gps) return need('gps', 'Share your current location for delivery.');
+  if (mode() === 'delivery' && !gps) return need('gps', 'Add your location: GPS, landmark search, map pin or Google Maps link.');
   if (mode() === 'delivery' && !shopCfg) return say('Delivery settings are still loading. Try again in a moment.');
   if (blocked()) return say(blocked());
   if (!online) return say('You are offline. Check your internet and try again.');
@@ -350,7 +364,11 @@ $('form').addEventListener('submit', async e => {
   if (note) order.note = note;
   order.deliveryMode = mode();
   if (mode() === 'hostel') order.hostelName = hostel();
-  if (mode() === 'delivery') { order.gps = gps; const d = distance(); if (d !== null) order.distanceKm = d }
+  if (mode() === 'delivery') { order.gps = gps;
+    // A link without coordinates also goes in the address, so the owner always receives it.
+    const both = `${location} | ${gps}`;
+    if (!isPoint(gps) && both.length <= 200) order.location = both;
+    const d = distance(); if (d !== null) order.distanceKm = d }
   // Pay first, only when the counter has switched it on and every dish has a price.
   if (payment === 'UPI' && upiReady() && amount > 0 && items.every(i => i.p > 0)) { drawer.close(); say(); return payThenPlace(order) }
   await place(order);
@@ -363,6 +381,36 @@ $('location').after(gpsButton);
 const mapButton = document.createElement('button');
 mapButton.type = 'button'; mapButton.textContent = '🗺️ Adjust Pin on Map'; mapButton.style.cssText = 'width:100%;margin-bottom:8px';
 gpsButton.after(mapButton);
+const places = document.createElement('div');
+places.innerHTML = `<p id="gpsNote" role="status" style="margin:0 0 8px;padding:8px 10px;border:1px solid var(--gold);border-radius:8px" hidden></p><div></div>
+<details style="margin-bottom:8px"><summary style="min-height:44px;padding:10px 0;font-weight:700;cursor:pointer">Use Google Maps App</summary>
+<a href="https://maps.google.com" target="_blank" rel="noopener" class="call">🗺️ Open Google Maps</a>
+<small>Tap your blue dot in Google Maps → Share → Copy link, then paste below.</small>
+<div style="display:flex;gap:6px"><input type="url" id="mapLink" placeholder="Paste Google Maps link" aria-label="Paste Google Maps link" style="min-width:0;margin:0"><button type="button" style="flex:none">📋 Paste</button></div><small role="status"></small></details>`;
+mapButton.after(places);
+const [gpsNote, findBox, fallback] = places.children;
+const linkBox = fallback.querySelector('input'), linkNote = fallback.lastElementChild;
+// A location chosen by hand wins over a GPS request that is still waiting.
+const choose = value => { stopGps(); setGps(value); gpsNote.hidden = true; say() };
+landmarkSearch(findBox, () => shopCfg, (at, name) => {
+  choose(at);
+  linkBox.value = linkNote.textContent = '';
+  if (!$('location').value.trim()) $('location').value = name.slice(0, 120);
+  sendLabel();
+});
+let fromLink = '';
+function useLink() {
+  const value = readMapLink(linkBox.value);
+  if (value) choose(fromLink = value);
+  else if (fromLink && gps === fromLink) setGps('');
+  linkNote.textContent = value ? '✓ Maps location added.' : linkBox.value.trim() ? 'That is not a Google Maps link. Copy it again from Google Maps.' : '';
+}
+linkBox.oninput = useLink;
+linkBox.onkeydown = e => { if (e.key === 'Enter') e.preventDefault() };
+fallback.querySelector('button').onclick = async () => {
+  try { linkBox.value = await navigator.clipboard.readText(); useLink() }
+  catch { linkBox.focus(); linkNote.textContent = 'Long-press the box and choose Paste.' }
+};
 // The button is never disabled, so a tap can always start again.
 const setGps = (link, text) => { gps = link; gpsButton.textContent = text || (link ? '✓ Location added (tap to update)' : '📍 Share Current Location (Required)'); sendLabel() };
 gpsButton.id = 'gps';
@@ -382,11 +430,11 @@ function stopGps() {
 function gpsFailed(denied) {
   stopGps();
   setGps(gps, gps ? '✓ Location added (update failed, tap to retry)' : '');
-  say(denied ? 'Location was not allowed. Tap again, or use Adjust Pin on Map. If no prompt appears, allow location in your browser settings.' : 'Could not get your location. Tap again, or use Adjust Pin on Map.');
-  if (!navigator.geolocation || inAppBrowser()) openMap();
+  gpsNote.textContent = (denied ? 'Browser GPS is blocked' : 'Browser GPS did not respond') + ' — use Google Maps, search your landmark, or drop a pin below.';
+  gpsNote.hidden = false; fallback.open = true; say();
 }
 function openMap() {
-  pickOnMap({ shop: shopCfg, current: gps, onPick: link => { stopGps(); setGps(link); say() } });
+  pickOnMap({ shop: shopCfg, current: gps, onPick: choose });
 }
 mapButton.onclick = openMap;
 function locate(precise) {
@@ -396,7 +444,7 @@ function locate(precise) {
   gpsButton.textContent = precise ? 'Getting your location… (tap to restart)' : 'Still trying… (tap to restart)';
   const found = p => {
     if (run !== gpsRun) return;
-    stopGps(); say();
+    stopGps(); say(); gpsNote.hidden = true;
     document.getElementById('mapPick')?.close();
     setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`);
   };
@@ -451,7 +499,7 @@ async function place(details) {
       .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
       .catch(e => { if (denied(e)) return send(plain); throw e }) };
     await attempt(order);
-    const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note });
+    const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note, deliveryMode: details.deliveryMode });
     try {
       sessionStorage.setItem(DONE, receipt);
       localStorage.setItem(LAST, JSON.stringify({ id, receipt, at: Date.now() }));
@@ -459,7 +507,7 @@ async function place(details) {
       localStorage.setItem('orderPay:' + id, JSON.stringify({ paid: !!details.upiRef, payment }));
     } catch {}
     ownOrder = true;
-    cart = {}; extra = []; stopGps(); setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; stopGps(); setGps(''); linkBox.value = linkNote.textContent = findBox.querySelector('input').value = ''; drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
   } catch { say('Your order was not sent. Please try again.') }
@@ -497,7 +545,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); showWa(); gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
   // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
