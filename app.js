@@ -215,6 +215,7 @@ const blocked = () => {
   const d = distance();
   if (mode() !== 'delivery' || d === null) return '';
   if (shopCfg.maxKm && d > shopCfg.maxKm) return 'Outside delivery area';
+  if (shopCfg.minOrderEnabled !== true) return '';
   const tier = (shopCfg.tiers || []).find(t => d <= t.km), more = tier ? tier.min - total() : 0;
   return more > 0 ? `Add ${rs(more)} more for delivery to your location` : '';
 };
@@ -350,6 +351,8 @@ else try {
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
   db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
+  // Shop location, radius and minimum order tiers. Missing or unreadable means no minimum.
+  db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; sendLabel() }, () => { shopCfg = {}; sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
