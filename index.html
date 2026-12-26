@@ -33,6 +33,8 @@ body.searching{padding-bottom:50vh}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
+#hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}#hostelChips [aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+#done .go,#done .link{margin-top:8px}
 .missing{outline:3px solid var(--red);outline-offset:2px}
 </style>
 <main>
@@ -42,12 +44,14 @@ body.searching{padding-bottom:50vh}
  <button type="button" class="link" id="again" hidden>Check another location</button></div>
 <div id="shop" hidden>
  <a class="call" id="call" hidden>📞 Call Shop</a>
+ <a class="call" id="resume" hidden>📦 Track your last order</a>
  <form class="box" id="form" novalidate><h2>Your Order Details</h2>
   <div id="mode" class="paypick" role="radiogroup" aria-label="Order mode" tabindex="-1"><label><input type="radio" name="mode" value="delivery" checked><span>Home Delivery</span></label><label><input type="radio" name="mode" value="hostel"><span>Hostel Delivery</span></label><label><input type="radio" name="mode" value="takeaway"><span>Takeaway</span></label></div>
   <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
   <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
-  <select id="hostel" aria-label="Hostel" hidden style="width:100%;margin-bottom:8px;font:inherit;padding:10px"></select>
-  <input id="room" maxlength="60" placeholder="Room No. / Block" aria-label="Room number or block" hidden>
+  <div id="hostelBox" hidden><div id="hostelChips"></div>
+  <input id="hostel" list="hostelList" maxlength="80" autocomplete="off" placeholder="Hostel name (tap above or type)" aria-label="Hostel name"><datalist id="hostelList"></datalist></div>
+  <input id="room" maxlength="60" placeholder="Room No. / Block (optional)" aria-label="Room number or block, optional" hidden>
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
   <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
@@ -56,7 +60,7 @@ body.searching{padding-bottom:50vh}
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="submit" form="form">Place Order</button>
 </div>
-<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
+<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><a class="call" id="callDone" style="margin-top:12px" hidden>📞 Call Shop</a><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button><button class="link" id="newOrder" type="button">Place a new order</button></div>
 </main>
 <script>
 // Keeps the search box visible above the on-screen keyboard.
@@ -76,7 +80,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </html>
 
 

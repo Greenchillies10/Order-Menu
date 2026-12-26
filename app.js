@@ -1,7 +1,7 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
-import { orderTracker } from './tracker.js?v=2';
+import { orderTracker } from './tracker.js?v=3';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -39,7 +39,7 @@ const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m
 const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
 // Adding keeps the menu still while the cart above it grows.
 customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
-const track = orderTracker($('summary'));
+const track = orderTracker($('summary'), { share: true });
 let orderId = '';
 drawer.footer.append($('send'));
 // The same cooking note as on the page, also offered just above the drawer's button.
@@ -170,7 +170,9 @@ function gate() {
   else if (box.readOnly) { box.value = ''; box.readOnly = false }
   const tel = String(config?.phone || '').replace(/[^\d+]/g, '');
   $('call').hidden = !active || !tel;
-  if (tel) $('call').href = 'tel:' + tel; else $('call').removeAttribute('href');
+  // The tracker screen keeps its button even after ordering hours.
+  $('callDone').hidden = !tel;
+  for (const a of [$('call'), $('callDone')]) if (tel) a.href = 'tel:' + tel; else a.removeAttribute('href');
   return active;
 }
 $('check').addEventListener('submit', e => {
@@ -184,16 +186,35 @@ setInterval(gate, 30000);
 document.addEventListener('visibilitychange', gate);
 
 // The confirmation is kept for this tab, so a refresh does not bring back the order form.
-const DONE = 'confirmedOrder';
+const DONE = 'confirmedOrder', LAST = 'lastOrder';
+const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
+const validId = id => /^[\w-]{10,40}$/.test(id || '') ? id : '';
+let ownOrder = true;
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
-  if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div>' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand');
+  if (o?.shared) $('summary').innerHTML = '<div data-live></div>';
+  else if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div><div data-live data-note="' + h(o.note || '') + '">' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand') + '</div>';
   else $('summary').textContent = saved;
-  orderId = o?.id || ''; track(orderId, api, database);
+  orderId = o?.id || ''; track(orderId, api, database, ownOrder);
+  // A refresh or a saved bookmark comes back to this order.
+  if (orderId) history.replaceState(null, '', '?orderId=' + encodeURIComponent(orderId));
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
 };
-try { const kept = sessionStorage.getItem(DONE); if (kept) showDone(kept) } catch {}
+const last = stored(LAST), linked = validId(new URLSearchParams(location.search).get('orderId'));
+let kept = null;
+try { kept = sessionStorage.getItem(DONE) } catch {}
+if (linked) {
+  const mine = [kept, last?.receipt].find(r => { try { return JSON.parse(r).id === linked } catch { return false } });
+  // Opened from a shared link on another phone: only the live order is shown.
+  ownOrder = !!mine || !!stored('orderPay:' + linked);
+  showDone(mine || JSON.stringify({ id: linked, items: [], amount: 0, shared: true }));
+} else if (kept) showDone(kept);
+else if (validId(last?.id) && Date.now() - last.at < 6 * 36e5) { $('resume').href = '?orderId=' + encodeURIComponent(last.id); $('resume').hidden = false }
+$('newOrder').onclick = () => {
+  try { sessionStorage.removeItem(DONE) } catch {}
+  location.href = location.pathname;
+};
 
 const need = (id, text) => {
   drawer.close(); say(text);
@@ -219,12 +240,36 @@ const blocked = () => {
   const tier = (shopCfg.tiers || []).find(t => d <= t.km), more = tier ? tier.min - total() : 0;
   return more > 0 ? `Add ${rs(more)} more for delivery to your location` : '';
 };
-const address = () => mode() === 'takeaway' ? 'Takeaway' : mode() === 'hostel' ? ($('hostel').value && $('room').value.trim() ? `${$('hostel').value}, ${$('room').value.trim()}` : '') : $('location').value.trim();
+const hostel = () => $('hostel').value.trim();
+const address = () => mode() === 'takeaway' ? 'Takeaway' : mode() === 'hostel' ? (hostel() ? [hostel(), $('room').value.trim()].filter(Boolean).join(', ') : '') : $('location').value.trim();
+// Saved hostels from settings/delivery, as a list of names or of { name } entries.
+function hostelNames() {
+  const list = shopCfg?.hostels ?? shopCfg?.whitelistedHostels ?? shopCfg?.hostelWhitelist ?? shopCfg?.hostelList ?? [];
+  const names = typeof list === 'string' ? list.split(/[,\n]/) : Object.entries(list).map(([k, v]) =>
+    typeof v === 'string' ? v : v === true ? k : v && v.enabled !== false && v.on !== false ? v.name || v.n || '' : '');
+  return [...new Set(names.map(n => n.trim()).filter(Boolean))];
+}
+function markHostel() {
+  for (const b of $('hostelChips').children) b.setAttribute('aria-pressed', same(b.textContent, hostel()));
+}
+function drawHostels() {
+  const names = hostelNames();
+  $('hostelChips').innerHTML = names.map(n => `<button type="button" aria-pressed="false">${esc(n)}</button>`).join('');
+  $('hostelList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+  markHostel();
+}
+$('hostelChips').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('hostel').value = b.textContent;
+  $('hostel').classList.remove('missing'); say(); markHostel(); sendLabel();
+});
+$('hostel').addEventListener('input', markHostel);
 function showMode() {
   if ($('location').readOnly) document.querySelector('[name=mode][value=delivery]').checked = true;
   for (const r of document.querySelectorAll('[name=mode]')) r.disabled = $('location').readOnly && r.value !== 'delivery';
   $('location').hidden = gpsButton.hidden = mode() !== 'delivery';
-  $('hostel').hidden = $('room').hidden = mode() !== 'hostel';
+  $('hostelBox').hidden = $('room').hidden = mode() !== 'hostel';
   sendLabel();
 }
 // The drawer button says when something above still has to be filled in.
@@ -242,8 +287,7 @@ $('form').addEventListener('submit', async e => {
   if (!items.length) return say('Add at least one dish.');
   if (!name) return need('name', 'Enter your name.');
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
-  if (mode() === 'hostel' && !$('hostel').value) return need('hostel', 'Choose your hostel.');
-  if (mode() === 'hostel' && !$('room').value.trim()) return need('room', 'Enter your room number or block.');
+  if (mode() === 'hostel' && !hostel()) return need('hostel', 'Enter your hostel name.');
   if (!location) return need('location', 'Enter your delivery address or landmark.');
   if (mode() === 'delivery' && !gps) return need('gps', 'Share your current location for delivery.');
   if (mode() === 'delivery' && !shopCfg) return say('Delivery settings are still loading. Try again in a moment.');
@@ -255,7 +299,7 @@ $('form').addEventListener('submit', async e => {
   const note = $('note').value.trim().slice(0, 200);
   if (note) order.note = note;
   order.deliveryMode = mode();
-  if (mode() === 'hostel') order.hostelName = $('hostel').value;
+  if (mode() === 'hostel') order.hostelName = hostel();
   if (mode() === 'delivery') { order.gps = gps; const d = distance(); if (d !== null) order.distanceKm = d }
   // Pay first, only when the counter has switched it on and every dish has a price.
   if (payment === 'UPI' && upiReady() && amount > 0 && items.every(i => i.p > 0)) { drawer.close(); say(); return payThenPlace(order) }
@@ -311,7 +355,13 @@ async function place(details) {
       .catch(e => { if (denied(e)) return send(plain); throw e }) };
     await attempt(order);
     const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note });
-    try { sessionStorage.setItem(DONE, receipt) } catch {}
+    try {
+      sessionStorage.setItem(DONE, receipt);
+      localStorage.setItem(LAST, JSON.stringify({ id, receipt, at: Date.now() }));
+      // Tells the swap popup whether money was already paid.
+      localStorage.setItem('orderPay:' + id, JSON.stringify({ paid: !!details.upiRef }));
+    } catch {}
+    ownOrder = true;
     cart = {}; extra = []; setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
@@ -346,13 +396,13 @@ else try {
   api = db;
   database = db.getDatabase(app.initializeApp(firebaseConfig));
   notify = createNotifier(db, database);
-  track(orderId, api, database);
+  track(orderId, api, database, ownOrder);
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
   db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
   // Shop location, radius and minimum order tiers. Missing or unreadable means no minimum.
-  db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; sendLabel() }, () => { shopCfg = {}; sendLabel() });
+  db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); sendLabel() }, () => { shopCfg = {}; sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
