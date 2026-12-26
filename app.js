@@ -130,7 +130,7 @@ $('phone').addEventListener('input', () => {
 
 // ---- Sunday location gate and Call Shop button. Days are counted in India time.
 const CONFIG_PATH = 'public_config';
-let config = null, clockOffset = 0, checked = '';
+let config = null, clockOffset = 0, checked = '', shopCfg = null, lockedHostel = '';
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const isSunday = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(Date.now() + clockOffset) === 'Sun';
 const minutes = t => /^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
@@ -142,40 +142,41 @@ function withinHours() {
   const now = minutes(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now() + clockOffset));
   return from < to ? now >= from && now < to : now >= from || now < to;
 }
-// 'open', 'locked' (Sunday, confirmed place), 'check', 'wrong', 'closed' (Sunday), 'hours' or 'wait' (settings not loaded yet).
+// 'open', 'locked' (Sunday, allowed hostel), 'pick', 'hours', 'paused' or 'wait' (settings not loaded yet).
 function view() {
   if (!config) return 'wait';
   if (config.paused) return 'paused';
   const day = dayView();
-  return day !== 'closed' && !withinHours() ? 'hours' : day;
+  return day !== 'wait' && !withinHours() ? 'hours' : day;
 }
 function dayView() {
   if (!isSunday()) return 'open';
   if (config.sundayAll) return 'open';
-  const place = String(config.sundayPlace || '').trim();
-  if (!config.sundaySpecial || !place) return 'closed';
-  return !checked ? 'check' : same(checked, place) ? 'locked' : 'wrong';
+  if (!shopCfg) return 'wait';
+  return pickedHostel()?.sundayAllowed === true ? 'locked' : 'pick';
 }
 const GATE = {
   wait: 'Loading…',
-  check: '',
+  pick: '',
   paused: 'Online orders are temporarily paused due to high rush. Please check back shortly!',
-  wrong: 'Delivery not available today to this location. We reopen on Monday!',
-  closed: 'Online Orders are closed on Sundays. We reopen Monday!'
 };
+// Explains the Sunday list: nothing open today, or the tapped hostel is not covered.
+function sundayText() {
+  const list = hostelEntries(), picked = pickedHostel();
+  if (!list.some(h => h.sundayAllowed)) return 'Sorry, Sunday delivery is not available for any hostel today. We reopen on Monday!';
+  return picked ? `Sorry, Sunday delivery is not available for ${picked.name}. We reopen on Monday!` : 'Sunday delivery: tap your hostel to open the menu.';
+}
 function gate() {
   const v = view(), active = v === 'open' || v === 'locked';
   $('shop').hidden = !active || !$('done').hidden;
   $('gate').hidden = active || !$('done').hidden;
   if (!active) {
     drawer.close();
-    const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : GATE[v];
+    const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? sundayText() : GATE[v];
     $('gateText').textContent = text; $('gateText').hidden = !text;
-    $('check').hidden = v !== 'check'; $('again').hidden = v !== 'wrong';
+    $('sundayList').hidden = v !== 'pick';
   }
-  const box = $('location');
-  if (v === 'locked') { box.value = config.sundayPlace.trim(); box.readOnly = true }
-  else if (box.readOnly) { box.value = ''; box.readOnly = false }
+  lockHostel(v === 'locked' ? pickedHostel().name : '');
   const tel = String(config?.phone || '').replace(/[^\d+]/g, '');
   $('call').hidden = !active || !tel;
   // The tracker screen keeps its button even after ordering hours.
@@ -183,12 +184,21 @@ function gate() {
   for (const a of [$('call'), $('callDone')]) if (tel) a.href = 'tel:' + tel; else a.removeAttribute('href');
   return active;
 }
-$('check').addEventListener('submit', e => {
-  e.preventDefault();
-  checked = $('area').value.trim();
-  if (checked) gate(); else $('area').focus();
+// An allowed Sunday hostel fixes the order to Hostel Delivery at that hostel.
+function lockHostel(name) {
+  if (name === lockedHostel) return;
+  lockedHostel = name;
+  $('hostel').readOnly = !!name;
+  if (name) { $('hostel').value = name; $('hostel').classList.remove('missing') }
+  markHostel(); showMode();
+}
+$('sundayList').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  checked = b.textContent;
+  if (gate()) { scrollTo(0, 0); resumeUpi() } else markHostel();
 });
-$('again').onclick = () => { checked = ''; $('area').value = ''; gate(); $('area').focus() };
+$('changeHostel').onclick = () => { checked = ''; $('hostel').value = ''; gate(); scrollTo(0, 0) };
 // A page left open moves into or out of Sunday without a reload.
 setInterval(gate, 30000);
 document.addEventListener('visibilitychange', gate);
@@ -234,7 +244,6 @@ const need = (id, text) => {
   $(id).scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 // Order mode, shop delivery settings and the distance minimum.
-let shopCfg = null;
 const mode = () => document.querySelector('[name=mode]:checked').value;
 const distance = () => {
   const c = shopCfg;
@@ -253,19 +262,27 @@ const blocked = () => {
 };
 const hostel = () => $('hostel').value.trim();
 const address = () => mode() === 'takeaway' ? 'Takeaway' : mode() === 'hostel' ? (hostel() ? [hostel(), $('room').value.trim()].filter(Boolean).join(', ') : '') : $('location').value.trim();
-// Saved hostels from settings/delivery, as a list of names or of { name } entries.
-function hostelNames() {
+// Saved hostels from settings/delivery: { name, lat, lng, sundayAllowed } entries (plain names also work).
+function hostelEntries() {
   const list = shopCfg?.hostels ?? shopCfg?.whitelistedHostels ?? shopCfg?.hostelWhitelist ?? shopCfg?.hostelList ?? [];
-  const names = typeof list === 'string' ? list.split(/[,\n]/) : Object.entries(list).map(([k, v]) =>
-    typeof v === 'string' ? v : v === true ? k : v && v.enabled !== false && v.on !== false ? v.name || v.n || '' : '');
-  return [...new Set(names.map(n => n.trim()).filter(Boolean))];
+  const rows = typeof list === 'string' ? list.split(/[,\n]/).map(n => [n, n]) : Object.entries(list);
+  const found = new Map();
+  for (const [k, v] of rows) {
+    if (!v || v.enabled === false || v.on === false) continue;
+    const name = String(typeof v === 'string' ? v : v === true ? k : v.name || v.n || '').trim(), key = name.toLowerCase();
+    if (name) found.set(key, { name, sundayAllowed: v.sundayAllowed === true || !!found.get(key)?.sundayAllowed });
+  }
+  return [...found.values()];
 }
+const pickedHostel = () => hostelEntries().find(h => same(h.name, checked));
 function markHostel() {
   for (const b of $('hostelChips').children) b.setAttribute('aria-pressed', same(b.textContent, hostel()));
+  for (const b of $('sundayList').children) b.setAttribute('aria-pressed', same(b.textContent, checked));
 }
 function drawHostels() {
-  const names = hostelNames();
-  $('hostelChips').innerHTML = names.map(n => `<button type="button" aria-pressed="false">${esc(n)}</button>`).join('');
+  const names = hostelEntries().map(h => h.name);
+  const buttons = names.map(n => `<button type="button" aria-pressed="false">${esc(n)}</button>`).join('');
+  $('hostelChips').innerHTML = $('sundayList').innerHTML = buttons;
   $('hostelList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
   markHostel();
 }
@@ -277,8 +294,10 @@ $('hostelChips').addEventListener('click', e => {
 });
 $('hostel').addEventListener('input', markHostel);
 function showMode() {
-  if ($('location').readOnly) document.querySelector('[name=mode][value=delivery]').checked = true;
-  for (const r of document.querySelectorAll('[name=mode]')) r.disabled = $('location').readOnly && r.value !== 'delivery';
+  if (lockedHostel) document.querySelector('[name=mode][value=hostel]').checked = true;
+  for (const r of document.querySelectorAll('[name=mode]')) r.disabled = !!lockedHostel && r.value !== 'hostel';
+  $('hostelChips').hidden = !!lockedHostel;
+  $('changeHostel').hidden = !lockedHostel;
   $('location').hidden = gpsButton.hidden = mode() !== 'delivery';
   $('hostelBox').hidden = $('room').hidden = mode() !== 'hostel';
   sendLabel();
@@ -444,10 +463,10 @@ else try {
   track(orderId, api, database, ownOrder);
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
-  // Missing or unreadable settings mean the defaults: no call button, closed on Sunday.
+  // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
   db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
-  // Shop location, radius and minimum order tiers. Missing or unreadable means no minimum.
-  db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); sendLabel() }, () => { shopCfg = {}; sendLabel() });
+  // Hostels, shop location, radius and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostels.
+  db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
     const gone = Object.keys(cart).filter(id => !available(id));
