@@ -43,8 +43,11 @@ body.searching{padding-bottom:50vh}
 <div id="shop" hidden>
  <a class="call" id="call" hidden>📞 Call Shop</a>
  <form class="box" id="form" novalidate><h2>Your Order Details</h2>
+  <div id="mode" class="paypick" role="radiogroup" aria-label="Order mode" tabindex="-1"><label><input type="radio" name="mode" value="delivery" checked><span>Home Delivery</span></label><label><input type="radio" name="mode" value="hostel"><span>Hostel Delivery</span></label><label><input type="radio" name="mode" value="takeaway"><span>Takeaway</span></label></div>
   <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
   <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
+  <select id="hostel" aria-label="Hostel" hidden style="width:100%;margin-bottom:8px;font:inherit;padding:10px"></select>
+  <input id="room" maxlength="60" placeholder="Room No. / Block" aria-label="Room number or block" hidden>
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
   <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
@@ -73,7 +76,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </html>
 
 

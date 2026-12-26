@@ -10,6 +10,7 @@ const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const say = t => $('msg').textContent = t || '';
 // Custom items carry no price: the counter enters it before billing.
 let extra = [];
+let gps = '';
 let menu = {}, cart = {}, loaded = false, online = false, api = null, database = null, notify = () => {};
 
 const available = id => menu[id] && menu[id].inStock !== false && !menu[id].catOff;
@@ -82,6 +83,7 @@ function draw() {
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
   drawCart();
+  showMode();
 }
 
 document.addEventListener('click', e => {
@@ -199,45 +201,82 @@ const need = (id, text) => {
   $(id).focus({ preventScroll: true });
   $(id).scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
+// Order mode, shop delivery settings and the distance minimum.
+let shopCfg = null;
+const mode = () => document.querySelector('[name=mode]:checked').value;
+const distance = () => {
+  const c = shopCfg;
+  if (!gps || c?.lat == null || c.lng == null) return null;
+  const [a, b] = gps.split(',').map(Number), r = x => x * Math.PI / 180;
+  const h = Math.sin(r(a - c.lat) / 2) ** 2 + Math.cos(r(c.lat)) * Math.cos(r(a)) * Math.sin(r(b - c.lng) / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(h)) * 100) / 100;
+};
+const blocked = () => {
+  const d = distance();
+  if (mode() !== 'delivery' || d === null) return '';
+  if (shopCfg.maxKm && d > shopCfg.maxKm) return 'Outside delivery area';
+  const tier = (shopCfg.tiers || []).find(t => d <= t.km), more = tier ? tier.min - total() : 0;
+  return more > 0 ? `Add ${rs(more)} more for delivery to your location` : '';
+};
+const address = () => mode() === 'takeaway' ? 'Takeaway' : mode() === 'hostel' ? ($('hostel').value && $('room').value.trim() ? `${$('hostel').value}, ${$('room').value.trim()}` : '') : $('location').value.trim();
+function showMode() {
+  if ($('location').readOnly) document.querySelector('[name=mode][value=delivery]').checked = true;
+  for (const r of document.querySelectorAll('[name=mode]')) r.disabled = $('location').readOnly && r.value !== 'delivery';
+  $('location').hidden = gpsButton.hidden = mode() !== 'delivery';
+  $('hostel').hidden = $('room').hidden = mode() !== 'hostel';
+  sendLabel();
+}
 // The drawer button says when something above still has to be filled in.
 function sendLabel() {
-  const ready = $('name').value.trim() && /^\d{10}$/.test($('phone').value) && $('location').value.trim() && document.querySelector('[name=pay]:checked');
-  $('send').textContent = ready ? 'Place Order' : 'Scroll to Details';
+  const ready = $('name').value.trim() && /^\d{10}$/.test($('phone').value) && address() && (mode() !== 'delivery' || gps) && document.querySelector('[name=pay]:checked');
+  const block = blocked();
+  $('send').disabled = !!block;
+  $('send').textContent = block || (ready ? 'Place Order' : 'Scroll to Details');
 }
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
   if (!gate()) return;
-  const name = $('name').value.trim(), phone = $('phone').value, location = $('location').value.trim(), items = chosen();
+  const name = $('name').value.trim(), phone = $('phone').value, location = address(), items = chosen();
   if (!items.length) return say('Add at least one dish.');
   if (!name) return need('name', 'Enter your name.');
   if (!/^\d{10}$/.test(phone)) return need('phone', 'Enter a 10-digit phone number.');
-  if (!location) return need('location', 'Enter your delivery location.');
+  if (mode() === 'hostel' && !$('hostel').value) return need('hostel', 'Choose your hostel.');
+  if (mode() === 'hostel' && !$('room').value.trim()) return need('room', 'Enter your room number or block.');
+  if (!location) return need('location', 'Enter your delivery address or landmark.');
+  if (mode() === 'delivery' && !gps) return need('gps', 'Share your current location for delivery.');
+  if (mode() === 'delivery' && !shopCfg) return say('Delivery settings are still loading. Try again in a moment.');
+  if (blocked()) return say(blocked());
   if (!online) return say('You are offline. Check your internet and try again.');
   const payment = document.querySelector('[name=pay]:checked')?.value, amount = total();
   if (!payment) return need('payment', 'Please choose Cash or UPI to place your order.');
   const order = { name, phone, location, payment, items, total: amount };
   const note = $('note').value.trim().slice(0, 200);
   if (note) order.note = note;
-  if (gps) order.gps = gps;
+  order.deliveryMode = mode();
+  if (mode() === 'hostel') order.hostelName = $('hostel').value;
+  if (mode() === 'delivery') { order.gps = gps; const d = distance(); if (d !== null) order.distanceKm = d }
   // Pay first, only when the counter has switched it on and every dish has a price.
   if (payment === 'UPI' && upiReady() && amount > 0 && items.every(i => i.p > 0)) { drawer.close(); say(); return payThenPlace(order) }
   await place(order);
 });
 
-// Optional current location, sent as a map link for the rider.
-let gps = '';
+// Current location as "lat,lng", required for home delivery.
 const gpsButton = document.createElement('button');
 gpsButton.type = 'button'; gpsButton.style.cssText = 'width:100%;margin-bottom:8px';
 $('location').after(gpsButton);
-const setGps = (link, text) => { gps = link; gpsButton.disabled = false; gpsButton.textContent = text || (link ? '✓ Location added (tap to remove)' : '📍 Share Current Location (Optional)') };
+const setGps = (link, text) => { gps = link; gpsButton.disabled = false; gpsButton.textContent = text || (link ? '✓ Location added (tap to remove)' : '📍 Share Current Location (Required)'); sendLabel() };
+gpsButton.id = 'gps';
 setGps('');
+$('form').addEventListener('change', showMode);
+$('form').addEventListener('input', sendLabel);
+showMode();
 gpsButton.onclick = () => {
   if (gps) return setGps('');
-  const failed = () => setGps('', 'Location unavailable. Tap to retry, or just order');
+  const failed = () => setGps('', 'Location needed. Allow location access and tap to retry');
   if (!navigator.geolocation) return failed();
   gpsButton.disabled = true; gpsButton.textContent = 'Getting your location…';
-  navigator.geolocation.getCurrentPosition(p => setGps(`https://www.google.com/maps?q=${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`), failed, { enableHighAccuracy: true, timeout: 15000 });
+  navigator.geolocation.getCurrentPosition(p => setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`), failed, { enableHighAccuracy: true, timeout: 15000 });
 };
 
 const upiReady = () => config?.upiCheckoutEnabled === true && validUpiId(config.upiId);
@@ -269,9 +308,7 @@ async function place(details) {
     const attempt = order => { const { upiRef, ...plain } = order; return send({ ...order, orderType: 'online' })
       .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
       .catch(e => { if (denied(e)) return send(plain); throw e }) };
-    // The location link is optional, so it never blocks an order.
-    const { gps: link, ...noGps } = order;
-    await attempt(order).catch(e => { if (link && denied(e)) return attempt(noGps); throw e });
+    await attempt(order);
     const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note });
     try { sessionStorage.setItem(DONE, receipt) } catch {}
     cart = {}; extra = []; setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
@@ -279,6 +316,7 @@ async function place(details) {
     sent = true;
   } catch { say('Your order was not sent. Please try again.') }
   $('send').disabled = false;
+  sendLabel();
   return sent;
 }
 
