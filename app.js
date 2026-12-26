@@ -4,7 +4,8 @@ import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
-import { menuCard } from './menucard.js?v=1';
+import { menuCard } from './menucard.js?v=2';
+import { pickOnMap, inAppBrowser } from './mappick.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -32,12 +33,6 @@ const matches=(name,category,query)=>{
 };
 const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
 let opened = new Set(), wasSearching = false;
-// Cart lines read as the full dish: "Veg" under "Veg Noodles" shows as "Veg Noodles".
-const fullName = m => {
-  const base = String(m.c || '').replace(/^(non[- ]?)?veg\s+/i, '');
-  return label(m) === m.n || m.n.toLowerCase().includes(base.toLowerCase()) ? m.n : `${m.n} ${base}`;
-};
-const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m)).length > 1 ? label(m) : fullName(m);
 const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
 // Adding keeps the menu still while the cart above it grows.
 customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
@@ -63,10 +58,6 @@ function drawCart() {
   $('cartBox').hidden = !items.length;
   // The drawer names the category on every line, as in "Veg (Veg Noodles)".
   drawer.update(items.map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
-  $('cart').innerHTML = items.map(({ id, n, p, q }) => {
-    const name = esc(isCustom(id) ? n : cartName(menu[id]));
-    return `<div class="dish"><span>${q} × ${name}<small>${priceText({ p, q })}</small></span><span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${name}">−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${name}">+</button></span></div>`;
-  }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
 }
 
 // A tap on the Menu Card adds one of that dish.
@@ -75,7 +66,9 @@ const card = menuCard({
   add: id => {
     if ($('shop').hidden || !available(id) || (cart[id] || 0) >= 50) return false;
     cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
-  }
+  },
+  qty: id => cart[id] || 0,
+  sub: id => { if (cart[id] > 1) cart[id]--; else delete cart[id]; say(); draw() }
 });
 function draw() {
   if (!loaded) return;
@@ -146,51 +139,44 @@ const isSunday = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkat
 const minutes = t => /^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
 const clock = t => { const m = minutes(t); return `${Math.floor(m / 60) % 12 || 12}:${t.slice(3)} ${m < 720 ? 'AM' : 'PM'}` };
 // A closing time earlier than the opening time runs past midnight.
-function withinHours() {
-  const from = minutes(config.openTime), to = minutes(config.closeTime);
-  if (!config.hoursOn || from === null || to === null || from === to) return true;
+function between(open, close) {
+  const from = minutes(open), to = minutes(close);
+  if (from === null || to === null || from === to) return true;
   const now = minutes(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now() + clockOffset));
   return from < to ? now >= from && now < to : now >= from || now < to;
 }
-// 'open', 'locked' (Sunday, allowed hostel), 'pick', 'hours', 'paused' or 'wait' (settings not loaded yet).
+const sundayTimed = () => minutes(config.sundayOpen) !== null && minutes(config.sundayClose) !== null;
+// 'open', 'locked' (Sunday, covered hostel), 'pick', 'closed', 'sunhours', 'hours', 'paused' or 'wait'.
 function view() {
   if (!config) return 'wait';
   if (config.paused) return 'paused';
-  const day = dayView();
-  return day !== 'wait' && !withinHours() ? 'hours' : day;
-}
-function dayView() {
-  if (!isSunday()) return 'open';
-  if (config.sundayAll) return 'open';
+  const special = isSunday() && !config.sundayAll;
+  if (special && !config.sundaySpecial) return 'closed';
+  // Sunday hours, when set, replace the everyday shop hours.
+  if (special && sundayTimed()) { if (!between(config.sundayOpen, config.sundayClose)) return 'sunhours' }
+  else if (config.hoursOn && !between(config.openTime, config.closeTime)) return 'hours';
+  if (!special) return 'open';
   if (!shopCfg) return 'wait';
-  const open = sundayHostel();
-  return open && same(open, checked) ? 'locked' : 'pick';
+  return covered(checked) ? 'locked' : 'pick';
 }
-// Today's one allowed hostel: Sunday Special Orders is on and the saved place is a visible hostel.
-function sundayHostel() {
-  if (!config?.sundaySpecial) return '';
-  return hostelEntries().find(h => same(h.name, config.sundayPlace))?.name || '';
-}
+const covered = name => {
+  const list = Object.values(config?.sundayPlaces || {}).filter(Boolean);
+  return !!name && (list.length ? list : [config?.sundayPlace]).some(p => same(p, name));
+};
 const GATE = {
   wait: 'Loading…',
-  pick: '',
+  closed: 'Sorry, Sunday online orders are closed. We reopen on Monday!',
   paused: 'Online orders are temporarily paused due to high rush. Please check back shortly!',
 };
-// Explains the Sunday list: closed today, or the tapped hostel is not the one covered.
-function sundayText() {
-  const open = sundayHostel(), picked = pickedHostel();
-  if (!open) return 'Sorry, Sunday online orders are closed. We reopen on Monday!';
-  return picked ? `Sorry, today we deliver only to ${open}, not ${picked.name}. See you on Monday!` : `Sunday special: we deliver only to ${open} today. Tap it to open the menu.`;
-}
 function gate() {
   const v = view(), active = v === 'open' || v === 'locked';
   $('shop').hidden = !active || !$('done').hidden;
   $('gate').hidden = active || !$('done').hidden;
   if (!active) {
     drawer.close();
-    const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? sundayText() : GATE[v];
+    const text = v === 'sunhours' ? `Sunday special orders are accepted from ${clock(config.sundayOpen)} to ${clock(config.sundayClose)}. Please visit us during these hours.` : v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? (checked ? 'Sorry, Sunday special delivery is currently unavailable for this location. We deliver to all areas Monday–Saturday — see you on Monday!' : 'Sunday special: choose your location to start your order.') : GATE[v];
     $('gateText').textContent = text; $('gateText').hidden = !text;
-    $('sundayList').hidden = v !== 'pick' || !sundayHostel();
+    $('sundayList').hidden = v !== 'pick';
     markHostel();
   }
   lockHostel(v === 'locked' ? pickedHostel().name : '');
@@ -209,11 +195,9 @@ function lockHostel(name) {
   if (name) { $('hostel').value = name; $('hostel').classList.remove('missing') }
   markHostel(); showMode();
 }
-$('sundayList').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  checked = b.textContent;
-  if (gate()) { scrollTo(0, 0); resumeUpi() } else markHostel();
+$('sundayList').addEventListener('change', () => {
+  checked = $('sundayList').value;
+  if (gate()) { scrollTo(0, 0); resumeUpi() }
 });
 $('changeHostel').onclick = () => { checked = ''; $('hostel').value = ''; gate(); scrollTo(0, 0) };
 // A page left open moves into or out of Sunday without a reload.
@@ -291,15 +275,13 @@ function hostelEntries() {
 const pickedHostel = () => hostelEntries().find(h => same(h.name, checked));
 function markHostel() {
   for (const b of $('hostelChips').children) b.setAttribute('aria-pressed', same(b.textContent, hostel()));
-  for (const b of $('sundayList').children) {
-    b.setAttribute('aria-pressed', same(b.textContent, checked));
-    b.toggleAttribute('data-open', same(b.textContent, sundayHostel()));
-  }
+  $('sundayList').value = pickedHostel()?.name || '';
 }
 function drawHostels() {
   const names = hostelEntries().map(h => h.name);
   const buttons = names.map(n => `<button type="button" aria-pressed="false">${esc(n)}</button>`).join('');
-  $('hostelChips').innerHTML = $('sundayList').innerHTML = buttons;
+  $('hostelChips').innerHTML = buttons;
+  $('sundayList').innerHTML = '<option value="">Choose your location</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   $('hostelList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
   markHostel();
 }
@@ -376,8 +358,12 @@ function stopGps() {
 // A location that was already added is kept when updating it fails.
 function gpsFailed(denied) {
   stopGps();
+  openMap();
   if (gps) return setGps(gps, '✓ Location added (update failed, tap to retry)');
-  setGps('', denied ? 'Location is blocked. Allow it in browser settings, then tap to retry' : 'Could not get location. Turn on GPS and tap to retry');
+  setGps('', denied ? 'GPS is blocked. Tap to pick on map' : 'Could not get location. Tap to retry or pick on map');
+}
+function openMap() {
+  pickOnMap({ shop: shopCfg, current: gps, onPick: link => { stopGps(); setGps(link); say() } });
 }
 function locate(precise) {
   stopGps();
@@ -387,6 +373,7 @@ function locate(precise) {
   const found = p => {
     if (run !== gpsRun) return;
     stopGps();
+    document.getElementById('mapPick')?.close();
     setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`);
   };
   const failed = e => {
@@ -401,7 +388,12 @@ function locate(precise) {
     gpsWatch = navigator.geolocation.watchPosition(found, failed, { enableHighAccuracy: precise, timeout: precise ? 12000 : 20000, maximumAge: precise ? 0 : 60000 });
   } catch { gpsFailed(false) }
 }
-gpsButton.onclick = () => navigator.geolocation ? locate(true) : gpsFailed(false);
+// The location request starts inside the tap itself, so the browser can show its prompt.
+gpsButton.onclick = () => {
+  if (!navigator.geolocation) return gpsFailed(false);
+  locate(true);
+  if (inAppBrowser()) openMap();
+};
 // A page brought back from the browser's cache starts with no attempt running.
 addEventListener('pageshow', e => { if (e.persisted && gpsBusy) { stopGps(); setGps(gps) } });
 

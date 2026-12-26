@@ -34,14 +34,13 @@ body.searching{padding-bottom:50vh}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
 #hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}#hostelChips [aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
-#sundayList{display:flex;flex-direction:column;gap:6px}#sundayList button{width:100%;text-align:left}#sundayList [aria-pressed=true]{border:2px solid var(--red)}#sundayList [data-open]{border:2px solid var(--leaf);font-weight:700}#sundayList [data-open]::after{content:' (open today)'}
 #done .go,#done .link{margin-top:8px}
 .missing{outline:3px solid var(--red);outline-offset:2px}
 </style>
 <main>
 <h1>Order Online</h1>
 <div class="box" id="gate" role="status" hidden><p id="gateText"></p>
- <div id="sundayList" role="group" aria-label="Choose your hostel" hidden></div></div>
+ <select id="sundayList" aria-label="Choose your location" hidden></select></div>
 <div id="shop" hidden>
  <a class="call" id="call" hidden>📞 Call Shop</a>
  <a class="call" id="resume" hidden>📦 Track your last order</a>
@@ -54,8 +53,7 @@ body.searching{padding-bottom:50vh}
   <input id="room" maxlength="60" placeholder="Room No. / Block (optional)" aria-label="Room number or block, optional" hidden>
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
-  <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
-  <input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></form>
+  <div id="cartBox" hidden><input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></form>
  <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="submit" form="form">Place Order</button>
@@ -80,7 +78,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </html>
 
 
