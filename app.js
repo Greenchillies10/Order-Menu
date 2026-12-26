@@ -1,7 +1,8 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
-import { orderTracker } from './tracker.js?v=3';
+import { orderTracker } from './tracker.js?v=4';
+import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 
 const $ = id => document.getElementById(id);
@@ -39,8 +40,15 @@ const cartName = m => Object.values(menu).filter(x => fullName(x) === fullName(m
 const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
 // Adding keeps the menu still while the cart above it grows.
 customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
-const track = orderTracker($('summary'), { share: true });
-let orderId = '';
+let orderId = '', paidBy = '';
+const addMore = addMoreDishes({
+  before: $('summary'), matches, label,
+  getMenu: () => menu,
+  // A shared tracking link may follow the order but not add to it.
+  getOrder: () => ({ id: orderId, own: ownOrder, payment: paidBy }),
+  getDb: () => ({ api, database, online })
+});
+const track = orderTracker($('summary'), { share: true, onStatus: s => addMore.status(s) });
 drawer.footer.append($('send'));
 // The same cooking note as on the page, also offered just above the drawer's button.
 const drawerNote = $('note').cloneNode();
@@ -196,7 +204,10 @@ const showDone = saved => {
   if (o?.shared) $('summary').innerHTML = '<div data-live></div>';
   else if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div><div data-live data-note="' + h(o.note || '') + '">' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand') + '</div>';
   else $('summary').textContent = saved;
-  orderId = o?.id || ''; track(orderId, api, database, ownOrder);
+  orderId = o?.id || '';
+  const pay = stored('orderPay:' + orderId);
+  paidBy = o?.payment || pay?.payment || (pay?.paid ? 'UPI' : '');
+  track(orderId, api, database, ownOrder);
   // A refresh or a saved bookmark comes back to this order.
   if (orderId) history.replaceState(null, '', '?orderId=' + encodeURIComponent(orderId));
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('done').hidden = false; scrollTo(0, 0);
@@ -310,19 +321,53 @@ $('form').addEventListener('submit', async e => {
 const gpsButton = document.createElement('button');
 gpsButton.type = 'button'; gpsButton.style.cssText = 'width:100%;margin-bottom:8px';
 $('location').after(gpsButton);
-const setGps = (link, text) => { gps = link; gpsButton.disabled = false; gpsButton.textContent = text || (link ? '✓ Location added (tap to remove)' : '📍 Share Current Location (Required)'); sendLabel() };
+// The button is never disabled, so a tap can always start again.
+const setGps = (link, text) => { gps = link; gpsButton.textContent = text || (link ? '✓ Location added (tap to update)' : '📍 Share Current Location (Required)'); sendLabel() };
 gpsButton.id = 'gps';
 setGps('');
 $('form').addEventListener('change', showMode);
 $('form').addEventListener('input', sendLabel);
 showMode();
-gpsButton.onclick = () => {
-  if (gps) return setGps('');
-  const failed = () => setGps('', 'Location needed. Allow location access and tap to retry');
-  if (!navigator.geolocation) return failed();
-  gpsButton.disabled = true; gpsButton.textContent = 'Getting your location…';
-  navigator.geolocation.getCurrentPosition(p => setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`), failed, { enableHighAccuracy: true, timeout: 15000 });
-};
+
+// Each attempt has a number. Replies from an abandoned attempt are ignored.
+let gpsRun = 0, gpsWatch = null, gpsTimer = 0, gpsBusy = false;
+function stopGps() {
+  gpsRun++; gpsBusy = false;
+  clearTimeout(gpsTimer);
+  if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch = null;
+}
+// A location that was already added is kept when updating it fails.
+function gpsFailed(denied) {
+  stopGps();
+  if (gps) return setGps(gps, '✓ Location added (update failed, tap to retry)');
+  setGps('', denied ? 'Location is blocked. Allow it in browser settings, then tap to retry' : 'Could not get location. Turn on GPS and tap to retry');
+}
+function locate(precise) {
+  stopGps();
+  const run = gpsRun;
+  gpsBusy = true;
+  gpsButton.textContent = precise ? 'Getting your location… (tap to restart)' : 'Still trying… (tap to restart)';
+  const found = p => {
+    if (run !== gpsRun) return;
+    stopGps();
+    setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`);
+  };
+  const failed = e => {
+    if (run !== gpsRun) return;
+    if (e.code === 1) gpsFailed(true);
+    else if (precise) locate(false);
+    else gpsFailed(false);
+  };
+  // Some phones never call back at all, so there is a separate time limit.
+  gpsTimer = setTimeout(() => failed({ code: 3 }), precise ? 15000 : 25000);
+  try {
+    gpsWatch = navigator.geolocation.watchPosition(found, failed, { enableHighAccuracy: precise, timeout: precise ? 12000 : 20000, maximumAge: precise ? 0 : 60000 });
+  } catch { gpsFailed(false) }
+}
+gpsButton.onclick = () => navigator.geolocation ? locate(true) : gpsFailed(false);
+// A page brought back from the browser's cache starts with no attempt running.
+addEventListener('pageshow', e => { if (e.persisted && gpsBusy) { stopGps(); setGps(gps) } });
 
 const upiReady = () => config?.upiCheckoutEnabled === true && validUpiId(config.upiId);
 const payThenPlace = order => openUpi({
@@ -359,10 +404,10 @@ async function place(details) {
       sessionStorage.setItem(DONE, receipt);
       localStorage.setItem(LAST, JSON.stringify({ id, receipt, at: Date.now() }));
       // Tells the swap popup whether money was already paid.
-      localStorage.setItem('orderPay:' + id, JSON.stringify({ paid: !!details.upiRef }));
+      localStorage.setItem('orderPay:' + id, JSON.stringify({ paid: !!details.upiRef, payment }));
     } catch {}
     ownOrder = true;
-    cart = {}; extra = []; setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; stopGps(); setGps(''); drawerNote.value = $('note').value = ''; opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
   } catch { say('Your order was not sent. Please try again.') }
@@ -409,5 +454,6 @@ else try {
     gone.forEach(id => delete cart[id]);
     if (gone.length) say('A dish in your order just went out of stock and was removed.');
     draw();
+    addMore.refresh();
   }, () => closed('The menu could not be loaded.'));
 } catch { closed('Could not connect. Check your internet and reload the page.') }

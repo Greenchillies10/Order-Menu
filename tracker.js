@@ -6,9 +6,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 // With share on, the tracker also offers the tracking link and asks the customer to stay on the page.
-export function orderTracker(before, { share = false } = {}) {
+export function orderTracker(before, { share = false, onStatus = () => {} } = {}) {
   const style = document.createElement('style');
-  style.textContent = `#track{margin:16px 0 0}#track ol{display:flex;gap:6px;list-style:none;margin:0;padding:0}#track li{flex:1;border-top:6px solid var(--line);padding-top:6px;font-size:.85rem;color:var(--mute)}#track li.on{border-color:var(--leaf);color:var(--ink)}#track li[aria-current]{font-weight:800}#track p{margin:8px 0 0;font-size:.85rem;color:var(--mute)}#track .keep{border:2px solid #e0a100;border-radius:8px;padding:10px;margin:12px 0 8px;font-weight:700;color:var(--ink)}#track button{width:100%}#track.cancelled ol,#track.cancelled .keep{display:none}#track.cancelled p[data-note]{color:var(--red);font-weight:800;font-size:1.1rem}`;
+  style.textContent = `#track{margin:16px 0 0}#track ol{display:flex;gap:4px;list-style:none;margin:0;padding:0}#track li{flex:1;min-width:0;border-top:6px solid var(--line);padding-top:6px;font-size:.75rem;color:var(--mute)}#track li.on{border-color:var(--leaf);color:var(--ink)}#track li[aria-current]{font-weight:800}#track li.done{color:var(--leaf);font-weight:800}#track p{margin:8px 0 0;font-size:.85rem;color:var(--mute)}#track .keep{border:2px solid #e0a100;border-radius:8px;padding:10px;margin:12px 0 8px;font-weight:700;color:var(--ink)}#track button{width:100%}#track.cancelled ol,#track.cancelled .keep{display:none}#track.cancelled p[data-note]{color:var(--red);font-weight:800;font-size:1.1rem}`;
   document.head.append(style);
   const box = document.createElement('div');
   box.id = 'track'; box.hidden = true;
@@ -27,9 +27,9 @@ export function orderTracker(before, { share = false } = {}) {
 
   const paint = (stage, note) => {
     const cancelled = stage === 'cancelled', at = AT[stage] ?? 0;
-    const steps = ['Order Received', 'Kitchen Preparing', mode === 'takeaway' ? 'Ready for Pickup' : mode === 'delivery' || mode === 'hostel' ? 'Out for Delivery' : 'Out for Delivery / Ready'];
+    const steps = ['Order Received', 'Kitchen Preparing', mode === 'takeaway' ? 'Ready for Pickup' : mode === 'delivery' || mode === 'hostel' ? 'Out for Delivery' : 'Out for Delivery', 'Delivered'];
     box.classList.toggle('cancelled', cancelled);
-    box.querySelector('ol').innerHTML = steps.map((t, i) => `<li class="${i <= at ? 'on' : ''}" ${i === Math.min(at, 2) ? 'aria-current="step"' : ''}>${i < at ? '✓ ' : ''}${t}</li>`).join('');
+    box.querySelector('ol').innerHTML = steps.map((t, i) => `<li class="${i <= at ? 'on' : ''}${i === 3 && at === 3 ? ' done' : ''}" ${i === at ? 'aria-current="step"' : ''}>${i < at || at === 3 ? '✓ ' : ''}${t}</li>`).join('');
     box.querySelector('[data-note]').textContent = note || (cancelled ? 'This order was cancelled. Please call the shop if this is unexpected.' : at === 3 ? 'Your order is complete. Thank you!' : 'Your order status updates here.');
   };
 
@@ -37,6 +37,8 @@ export function orderTracker(before, { share = false } = {}) {
     const v = value && typeof value === 'object' ? value : { status: value };
     mode = v.deliveryMode || mode;
     paint(v.status || 'received');
+    // Only a status actually saved by the counter is passed on.
+    onStatus(v.status || '');
     const live = before.querySelector('[data-live]');
     if (!live || !v.items) return;
     const items = Object.values(v.items).filter(Boolean).map(i => ({ n: i.n ?? i.name, q: i.q ?? i.qty, p: Number(i.p ?? i.price ?? 0) }));
@@ -51,6 +53,7 @@ export function orderTracker(before, { share = false } = {}) {
     stop = db.onValue(db.ref(database, 'order_status/' + id), s => { wait = 3000; show(s.val()) }, e => {
       // Firebase drops a listener it rejects, so it is attached again.
       console.warn('order_status', e?.message);
+      onStatus('');
       paint('received', 'Live updates are not available right now. Retrying…');
       timer = setTimeout(() => listen(id, db, database), wait);
       wait = Math.min(wait * 2, 30000);
@@ -64,6 +67,7 @@ export function orderTracker(before, { share = false } = {}) {
     if (box.hidden) { box.hidden = false; paint('received') }
     if (!db || !database || watching === id) return;
     stop?.();
+    onStatus('');
     watching = id;
     listen(id, db, database);
   };
