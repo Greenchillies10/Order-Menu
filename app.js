@@ -156,6 +156,7 @@ const CONFIG_PATH = 'public_config';
 let config = null, clockOffset = 0, checked = '', shopCfg = null, lockedHostel = '';
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const isSunday = () => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }).format(Date.now() + clockOffset) === 'Sun';
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() + clockOffset);
 const minutes = t => /^\d\d:\d\d$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
 const clock = t => { const m = minutes(t); return `${Math.floor(m / 60) % 12 || 12}:${t.slice(3)} ${m < 720 ? 'AM' : 'PM'}` };
 // A closing time earlier than the opening time runs past midnight.
@@ -165,17 +166,17 @@ function between(open, close) {
   const now = minutes(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now() + clockOffset));
   return from < to ? now >= from && now < to : now >= from || now < to;
 }
-const sundayTimed = () => minutes(config.sundayOpen) !== null && minutes(config.sundayClose) !== null;
-// 'open', 'locked' (Sunday, covered hostel), 'pick', 'closed', 'sunhours', 'hours', 'paused' or 'wait'.
+// 'open', 'locked' (Sunday, covered hostel), 'pick', 'closed', 'closedtoday', 'sunhours', 'hours', 'paused' or 'wait'.
 function view() {
   if (!config) return 'wait';
+  if (config.closedDate === today()) return 'closedtoday';
   if (config.paused) return 'paused';
-  const special = isSunday() && !config.sundayAll;
-  if (special && !config.sundaySpecial) return 'closed';
-  // Sunday hours, when set, replace the everyday shop hours.
-  if (special && sundayTimed()) { if (!between(config.sundayOpen, config.sundayClose)) return 'sunhours' }
+  const sunday = isSunday(), limited = sunday && !(config.sundayAllOrders ?? config.sundayAll);
+  if (limited && !config.sundaySpecial) return 'closed';
+  // Shop hours cover Monday to Saturday only; Sunday has its own opening and closing times.
+  if (sunday) { if (!between(config.sundayOpen, config.sundayClose)) return 'sunhours' }
   else if (config.hoursOn && !between(config.openTime, config.closeTime)) return 'hours';
-  if (!special) return 'open';
+  if (!limited) return 'open';
   if (!shopCfg) return 'wait';
   return covered(checked) ? 'locked' : 'pick';
 }
@@ -185,6 +186,7 @@ const covered = name => {
 };
 const GATE = {
   wait: 'Loading…',
+  closedtoday: 'Sorry, we are closed today. Please visit us again!',
   closed: 'Sorry, Sunday online orders are closed. We reopen on Monday!',
   paused: 'Online orders are temporarily paused due to high rush. Please check back shortly!',
 };
@@ -194,7 +196,7 @@ function gate() {
   $('gate').hidden = active || !$('done').hidden;
   if (!active) {
     drawer.close();
-    const text = v === 'sunhours' ? `Sunday special orders are accepted from ${clock(config.sundayOpen)} to ${clock(config.sundayClose)}. Please visit us during these hours.` : v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? (checked ? 'Sorry, Sunday special delivery is currently unavailable for this location. We deliver to all areas Monday–Saturday — see you on Monday!' : 'Sunday special: choose your location to start your order.') : GATE[v];
+    const text = v === 'sunhours' ? `Sunday orders are accepted from ${clock(config.sundayOpen)} to ${clock(config.sundayClose)}. Please visit us during these hours.` : v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? (checked ? 'Sorry, Sunday delivery is unavailable for this location — see you on Monday!' : 'Choose your Sunday delivery location') : GATE[v];
     $('gateText').textContent = text; $('gateText').hidden = !text;
     $('sundayList').hidden = v !== 'pick';
     markHostel();
@@ -300,7 +302,7 @@ function drawHostels() {
   const names = hostelEntries().map(h => h.name);
   const buttons = names.map(n => `<button type="button" aria-pressed="false">${esc(n)}</button>`).join('');
   $('hostelChips').innerHTML = buttons;
-  $('sundayList').innerHTML = '<option value="">Choose your location</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('sundayList').innerHTML = '<option value="">Choose your Sunday delivery location</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   $('hostelList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
   markHostel();
 }
