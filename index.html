@@ -34,7 +34,7 @@ body.searching{padding-bottom:50vh}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
 #hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}#hostelChips [aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
-#sundayList{display:flex;flex-direction:column;gap:6px}#sundayList button{width:100%;text-align:left}#sundayList [aria-pressed=true]{border:2px solid var(--red)}
+#sundayList{display:flex;flex-direction:column;gap:6px}#sundayList button{width:100%;text-align:left}#sundayList [aria-pressed=true]{border:2px solid var(--red)}#sundayList [data-open]{border:2px solid var(--leaf);font-weight:700}#sundayList [data-open]::after{content:' (open today)'}
 #done .go,#done .link{margin-top:8px}
 .missing{outline:3px solid var(--red);outline-offset:2px}
 </style>
@@ -80,7 +80,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </html>
 
 

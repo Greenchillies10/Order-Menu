@@ -153,18 +153,24 @@ function dayView() {
   if (!isSunday()) return 'open';
   if (config.sundayAll) return 'open';
   if (!shopCfg) return 'wait';
-  return pickedHostel()?.sundayAllowed === true ? 'locked' : 'pick';
+  const open = sundayHostel();
+  return open && same(open, checked) ? 'locked' : 'pick';
+}
+// Today's one allowed hostel: Sunday Special Orders is on and the saved place is a visible hostel.
+function sundayHostel() {
+  if (!config?.sundaySpecial) return '';
+  return hostelEntries().find(h => same(h.name, config.sundayPlace))?.name || '';
 }
 const GATE = {
   wait: 'Loading…',
   pick: '',
   paused: 'Online orders are temporarily paused due to high rush. Please check back shortly!',
 };
-// Explains the Sunday list: nothing open today, or the tapped hostel is not covered.
+// Explains the Sunday list: closed today, or the tapped hostel is not the one covered.
 function sundayText() {
-  const list = hostelEntries(), picked = pickedHostel();
-  if (!list.some(h => h.sundayAllowed)) return 'Sorry, Sunday delivery is not available for any hostel today. We reopen on Monday!';
-  return picked ? `Sorry, Sunday delivery is not available for ${picked.name}. We reopen on Monday!` : 'Sunday delivery: tap your hostel to open the menu.';
+  const open = sundayHostel(), picked = pickedHostel();
+  if (!open) return 'Sorry, Sunday online orders are closed. We reopen on Monday!';
+  return picked ? `Sorry, today we deliver only to ${open}, not ${picked.name}. See you on Monday!` : `Sunday special: we deliver only to ${open} today. Tap it to open the menu.`;
 }
 function gate() {
   const v = view(), active = v === 'open' || v === 'locked';
@@ -174,7 +180,8 @@ function gate() {
     drawer.close();
     const text = v === 'hours' ? `We are currently closed. Online orders are accepted from ${clock(config.openTime)} to ${clock(config.closeTime)}.` : v === 'pick' ? sundayText() : GATE[v];
     $('gateText').textContent = text; $('gateText').hidden = !text;
-    $('sundayList').hidden = v !== 'pick';
+    $('sundayList').hidden = v !== 'pick' || !sundayHostel();
+    markHostel();
   }
   lockHostel(v === 'locked' ? pickedHostel().name : '');
   const tel = String(config?.phone || '').replace(/[^\d+]/g, '');
@@ -255,29 +262,29 @@ const distance = () => {
 const blocked = () => {
   const d = distance();
   if (mode() !== 'delivery' || d === null) return '';
-  if (shopCfg.maxKm && d > shopCfg.maxKm) return 'Outside delivery area';
   if (shopCfg.minOrderEnabled !== true) return '';
-  const tier = (shopCfg.tiers || []).find(t => d <= t.km), more = tier ? tier.min - total() : 0;
+  const tier = [...(shopCfg.tiers || [])].sort((a, b) => a.km - b.km).find(t => d <= t.km), more = tier ? tier.min - total() : 0;
   return more > 0 ? `Add ${rs(more)} more for delivery to your location` : '';
 };
 const hostel = () => $('hostel').value.trim();
 const address = () => mode() === 'takeaway' ? 'Takeaway' : mode() === 'hostel' ? (hostel() ? [hostel(), $('room').value.trim()].filter(Boolean).join(', ') : '') : $('location').value.trim();
-// Saved hostels from settings/delivery: { name, lat, lng, sundayAllowed } entries (plain names also work).
+// Saved hostels from settings/delivery: { name, enabled } entries (plain names also work).
 function hostelEntries() {
-  const list = shopCfg?.hostels ?? shopCfg?.whitelistedHostels ?? shopCfg?.hostelWhitelist ?? shopCfg?.hostelList ?? [];
-  const rows = typeof list === 'string' ? list.split(/[,\n]/).map(n => [n, n]) : Object.entries(list);
   const found = new Map();
-  for (const [k, v] of rows) {
-    if (!v || v.enabled === false || v.on === false) continue;
-    const name = String(typeof v === 'string' ? v : v === true ? k : v.name || v.n || '').trim(), key = name.toLowerCase();
-    if (name) found.set(key, { name, sundayAllowed: v.sundayAllowed === true || !!found.get(key)?.sundayAllowed });
+  for (const v of Object.values(shopCfg?.hostels || {})) {
+    if (!v || v.enabled === false) continue;
+    const name = String(typeof v === 'string' ? v : v.name || '').trim();
+    if (name) found.set(name.toLowerCase(), { name });
   }
   return [...found.values()];
 }
 const pickedHostel = () => hostelEntries().find(h => same(h.name, checked));
 function markHostel() {
   for (const b of $('hostelChips').children) b.setAttribute('aria-pressed', same(b.textContent, hostel()));
-  for (const b of $('sundayList').children) b.setAttribute('aria-pressed', same(b.textContent, checked));
+  for (const b of $('sundayList').children) {
+    b.setAttribute('aria-pressed', same(b.textContent, checked));
+    b.toggleAttribute('data-open', same(b.textContent, sundayHostel()));
+  }
 }
 function drawHostels() {
   const names = hostelEntries().map(h => h.name);
@@ -465,7 +472,7 @@ else try {
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
   db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
-  // Hostels, shop location, radius and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostels.
+  // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
     menu = s.val() || {}; loaded = true;
