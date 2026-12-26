@@ -5,7 +5,7 @@ import { orderTracker } from './tracker.js?v=4';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 import { menuCard } from './menucard.js?v=2';
-import { pickOnMap, inAppBrowser } from './mappick.js?v=1';
+import { pickOnMap, inAppBrowser } from './mappick.js?v=2';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -70,6 +70,21 @@ const card = menuCard({
   qty: id => cart[id] || 0,
   sub: id => { if (cart[id] > 1) cart[id]--; else delete cart[id]; say(); draw() }
 });
+// Both menu buttons sit under Cash / UPI. Both views share the one cart.
+$('mcOpen').textContent = '📖 Browse Menu Card';
+$('browseSlot').append($('mcOpen'));
+$('quickOpen').onclick = () => {
+  const show = $('quick').hidden;
+  $('quick').hidden = !show;
+  $('quickOpen').setAttribute('aria-expanded', show);
+};
+// The owner picks the theme in Order-Counter; it is remembered so reloads do not flash.
+function applyTheme(name) {
+  const classic = name === 'classic';
+  document.documentElement.classList.toggle('classic', classic);
+  document.querySelector('meta[name=theme-color]').content = classic ? '#14603a' : '#FAF6EE';
+  try { localStorage.setItem('customerTheme', classic ? 'classic' : 'premium') } catch {}
+}
 function draw() {
   if (!loaded) return;
   card.refresh();
@@ -131,7 +146,7 @@ $('phone').addEventListener('input', () => {
   $('phone').value = d.slice(0, 10);
 });
 
-// ---- Sunday location gate and Call Shop button. Days are counted in India time.
+// ---- Sunday location gate and Call Restaurant button. Days are counted in India time.
 const CONFIG_PATH = 'public_config';
 let config = null, clockOffset = 0, checked = '', shopCfg = null, lockedHostel = '';
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
@@ -181,10 +196,9 @@ function gate() {
   }
   lockHostel(v === 'locked' ? pickedHostel().name : '');
   const tel = String(config?.phone || '').replace(/[^\d+]/g, '');
-  $('call').hidden = !active || !tel;
-  // The tracker screen keeps its button even after ordering hours.
-  $('callDone').hidden = !tel;
-  for (const a of [$('call'), $('callDone')]) if (tel) a.href = 'tel:' + tel; else a.removeAttribute('href');
+  // The header button stays available outside ordering hours and on the tracking screen.
+  $('call').hidden = !tel;
+  if (tel) $('call').href = 'tel:' + tel; else $('call').removeAttribute('href');
   return active;
 }
 // An allowed Sunday hostel fixes the order to Hostel Delivery at that hostel.
@@ -297,7 +311,7 @@ function showMode() {
   for (const r of document.querySelectorAll('[name=mode]')) r.disabled = !!lockedHostel && r.value !== 'hostel';
   $('hostelChips').hidden = !!lockedHostel;
   $('changeHostel').hidden = !lockedHostel;
-  $('location').hidden = gpsButton.hidden = mode() !== 'delivery';
+  $('location').hidden = gpsButton.hidden = mapButton.hidden = mode() !== 'delivery';
   $('hostelBox').hidden = $('room').hidden = mode() !== 'hostel';
   sendLabel();
 }
@@ -339,6 +353,9 @@ $('form').addEventListener('submit', async e => {
 const gpsButton = document.createElement('button');
 gpsButton.type = 'button'; gpsButton.style.cssText = 'width:100%;margin-bottom:8px';
 $('location').after(gpsButton);
+const mapButton = document.createElement('button');
+mapButton.type = 'button'; mapButton.textContent = '🗺️ Adjust Pin on Map'; mapButton.style.cssText = 'width:100%;margin-bottom:8px';
+gpsButton.after(mapButton);
 // The button is never disabled, so a tap can always start again.
 const setGps = (link, text) => { gps = link; gpsButton.textContent = text || (link ? '✓ Location added (tap to update)' : '📍 Share Current Location (Required)'); sendLabel() };
 gpsButton.id = 'gps';
@@ -348,23 +365,23 @@ $('form').addEventListener('input', sendLabel);
 showMode();
 
 // Each attempt has a number. Replies from an abandoned attempt are ignored.
-let gpsRun = 0, gpsWatch = null, gpsTimer = 0, gpsBusy = false;
+let gpsRun = 0, gpsTimer = 0, gpsBusy = false;
 function stopGps() {
   gpsRun++; gpsBusy = false;
   clearTimeout(gpsTimer);
-  if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
-  gpsWatch = null;
 }
+// The button keeps its normal label, so the next tap asks the browser again.
 // A location that was already added is kept when updating it fails.
 function gpsFailed(denied) {
   stopGps();
-  openMap();
-  if (gps) return setGps(gps, '✓ Location added (update failed, tap to retry)');
-  setGps('', denied ? 'GPS is blocked. Tap to pick on map' : 'Could not get location. Tap to retry or pick on map');
+  setGps(gps, gps ? '✓ Location added (update failed, tap to retry)' : '');
+  say(denied ? 'Location was not allowed. Tap again, or use Adjust Pin on Map. If no prompt appears, allow location in your browser settings.' : 'Could not get your location. Tap again, or use Adjust Pin on Map.');
+  if (!navigator.geolocation || inAppBrowser()) openMap();
 }
 function openMap() {
   pickOnMap({ shop: shopCfg, current: gps, onPick: link => { stopGps(); setGps(link); say() } });
 }
+mapButton.onclick = openMap;
 function locate(precise) {
   stopGps();
   const run = gpsRun;
@@ -372,7 +389,7 @@ function locate(precise) {
   gpsButton.textContent = precise ? 'Getting your location… (tap to restart)' : 'Still trying… (tap to restart)';
   const found = p => {
     if (run !== gpsRun) return;
-    stopGps();
+    stopGps(); say();
     document.getElementById('mapPick')?.close();
     setGps(`${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`);
   };
@@ -385,14 +402,14 @@ function locate(precise) {
   // Some phones never call back at all, so there is a separate time limit.
   gpsTimer = setTimeout(() => failed({ code: 3 }), precise ? 15000 : 25000);
   try {
-    gpsWatch = navigator.geolocation.watchPosition(found, failed, { enableHighAccuracy: precise, timeout: precise ? 12000 : 20000, maximumAge: precise ? 0 : 60000 });
+    navigator.geolocation.getCurrentPosition(found, failed, { enableHighAccuracy: precise, timeout: precise ? 12000 : 20000, maximumAge: precise ? 0 : 60000 });
   } catch { gpsFailed(false) }
 }
 // The location request starts inside the tap itself, so the browser can show its prompt.
 gpsButton.onclick = () => {
   if (!navigator.geolocation) return gpsFailed(false);
+  say();
   locate(true);
-  if (inAppBrowser()) openMap();
 };
 // A page brought back from the browser's cache starts with no attempt running.
 addEventListener('pageshow', e => { if (e.persisted && gpsBusy) { stopGps(); setGps(gps) } });
@@ -473,7 +490,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); gate(); draw(); resumeUpi() }, () => { config = {}; gate() });
   // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {

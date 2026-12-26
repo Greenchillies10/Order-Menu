@@ -3,10 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Order Online</title>
-<meta name="theme-color" content="#14603a">
+<meta name="theme-color" content="#FAF6EE">
+<script>try{if(localStorage.getItem('customerTheme')==='classic')document.documentElement.classList.add('classic')}catch{}</script>
 <style>
-:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
+:root{color-scheme:light;--bg:#FAF6EE;--card:#FFFDF8;--ink:#1C3B2B;--mute:#6a6450;--line:#9A7B3E;--leaf:#1C3B2B;--on:#FAF6EE;--red:#a8291f;--gold:#9A7B3E}
+:root.classic{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b;--gold:#14603a}
+@media(prefers-color-scheme:dark){:root.classic{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d;--gold:#4fbf85}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:620px;margin:auto;padding:12px 12px 140px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
@@ -36,16 +38,20 @@ body.searching{padding-bottom:50vh}
 #hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}#hostelChips [aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
 #done .go,#done .link{margin-top:8px}
 .missing{outline:3px solid var(--red);outline-offset:2px}
+.brand{display:flex;align-items:center;gap:8px;padding:2px 0 10px;margin-bottom:12px;border-bottom:1px solid var(--line)}.brand svg{width:40px;height:40px;flex:none;fill:none;stroke:#9A7B3E;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.brand div{flex:1;min-width:0}.brand h1{margin:0;font-size:1.25rem;line-height:1.2}.brand small{font-size:.8rem}
+#call{flex:none;display:flex;align-items:center;min-height:40px;padding:4px 10px;border:1px solid var(--gold);border-radius:22px;color:var(--leaf);text-decoration:none;font-weight:700;font-size:.8rem;white-space:nowrap}
+#mode{display:grid;grid-template-columns:repeat(3,1fr)}#mode span{display:flex;align-items:center;justify-content:center;height:100%;min-height:46px;padding:8px 4px}
+#mcOpen,#quickOpen{width:100%;min-height:50px;margin:0 0 8px}#quickOpen{border:1px solid var(--gold);color:var(--leaf)}
+:root:not(.classic) body{font:17px/1.4 'Crimson Text',Georgia,serif}:root:not(.classic) :is(h1,h2,.cathead,#quickOpen,#send){font-family:'Cinzel',Georgia,serif}:root:not(.classic) .dish{border-bottom-color:#9A7B3E55}:root:not(.classic) .dish.sel{border:2px solid var(--gold)}
 </style>
 <main>
-<h1>Order Online</h1>
+<header class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M27 14c2 10-3 22-17 28 14 2 26-8 26-23 0-5-4-7-9-5z"/><path d="M31 13c0-4 2-7 6-8"/><path d="M19 17C11 19 5 14 4 7c8-1 14 3 15 10zM4 7l11 7"/></svg><div><h1>Green Chillies</h1><small>Order Online</small></div><a id="call" hidden>📞 Call Restaurant</a></header>
 <div class="box" id="gate" role="status" hidden><p id="gateText"></p>
  <select id="sundayList" aria-label="Choose your location" hidden></select></div>
 <div id="shop" hidden>
- <a class="call" id="call" hidden>📞 Call Shop</a>
  <a class="call" id="resume" hidden>📦 Track your last order</a>
  <form class="box" id="form" novalidate><h2>Your Order Details</h2>
-  <div id="mode" class="paypick" role="radiogroup" aria-label="Order mode" tabindex="-1"><label><input type="radio" name="mode" value="delivery" checked><span>Home Delivery</span></label><label><input type="radio" name="mode" value="hostel"><span>Hostel Delivery</span></label><label><input type="radio" name="mode" value="takeaway"><span>Takeaway</span></label></div>
+  <div id="mode" class="paypick" role="radiogroup" aria-label="Order mode" tabindex="-1"><label><input type="radio" name="mode" value="delivery" checked><span>Home</span></label><label><input type="radio" name="mode" value="hostel"><span>Hostel</span></label><label><input type="radio" name="mode" value="takeaway"><span>Takeaway</span></label></div>
   <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
   <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
   <div id="hostelBox" hidden><div id="hostelChips"></div>
@@ -53,16 +59,20 @@ body.searching{padding-bottom:50vh}
   <input id="room" maxlength="60" placeholder="Room No. / Block (optional)" aria-label="Room number or block, optional" hidden>
   <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
   <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
+  <div id="browseSlot"></div>
+  <button type="button" id="quickOpen" aria-expanded="false" aria-controls="quick">🔍 Quick Search &amp; Category List</button>
+  <div id="quick" hidden><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
   <div id="cartBox" hidden><input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></form>
- <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
  <div id="msg" role="status"></div>
  <button class="go" id="send" type="submit" form="form">Place Order</button>
 </div>
-<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><a class="call" id="callDone" style="margin-top:12px" hidden>📞 Call Shop</a><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button><button class="link" id="newOrder" type="button">Place a new order</button></div>
+<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button><button class="link" id="newOrder" type="button">Place a new order</button></div>
 </main>
 <script>
 // Keeps the search box visible above the on-screen keyboard.
 const find = document.getElementById('find');
+// Enter in the search box must not submit the order.
+find.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); find.blur() } });
 find.addEventListener('focus', () => {
   document.body.classList.add('searching');
   // Wait for the keyboard animation before scrolling.
@@ -78,7 +88,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </html>
 
 
