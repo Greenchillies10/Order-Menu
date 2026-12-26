@@ -1,7 +1,7 @@
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
-import { orderTracker } from './tracker.js?v=1';
+import { orderTracker } from './tracker.js?v=2';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
 
 const $ = id => document.getElementById(id);

@@ -1,4 +1,5 @@
 // Live progress on the confirmation screen. Reads only order_status/<orderId>, which holds one word.
+import { watchAlerts } from './order-alerts.js?v=1';
 const STEPS = ['Order Received', 'Kitchen Preparing', 'Out for Delivery / Ready'];
 const AT = { received: 0, preparing: 1, ready: 2, delivered: 3 };
 export function orderTracker(before) {
@@ -14,6 +15,7 @@ export function orderTracker(before) {
     box.innerHTML = '<ol>' + STEPS.map((t, i) => `<li class="${i <= at ? 'on' : ''}" ${i === Math.min(at, 2) ? 'aria-current="step"' : ''}>${i < at ? '✓ ' : ''}${t}</li>`).join('') + '</ol><p>' + (note || (at === 3 ? 'Your order is complete. Thank you!' : 'Keep this page open to follow your order.')) + '</p>';
   };
   return (id, db, database) => {
+    if (db && database) watchAlerts(id, db, database);
     if (!id) return;
     if (box.hidden) { box.hidden = false; paint('received') }
     if (!db || !database || watching === id) return;
