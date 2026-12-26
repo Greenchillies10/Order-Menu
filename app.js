@@ -4,6 +4,7 @@ import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
+import { menuCard } from './menucard.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -68,8 +69,17 @@ function drawCart() {
   }).join('') + `<div class="subtotal"><span>Subtotal</span><span>${rs(total())}</span></div>`;
 }
 
+// A tap on the Menu Card adds one of that dish.
+const card = menuCard({
+  menu: () => loaded ? menu : null, available: id => available(id), label: m => label(m),
+  add: id => {
+    if ($('shop').hidden || !available(id) || (cart[id] || 0) >= 50) return false;
+    cart[id] = (cart[id] || 0) + 1; say(); draw(); return true;
+  }
+});
 function draw() {
   if (!loaded) return;
+  card.refresh();
   const searching = !!$('find').value.trim();
   const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
