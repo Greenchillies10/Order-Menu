@@ -1,82 +1,1132 @@
 <!doctype html>
-<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Order Online</title>
+<title>Order Counter</title>
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14603a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Orders">
+<meta name="claude:search" content="A restaurant order and delivery manager. Staff take orders from the menu, track payment and delivery status, manage dishes and see daily sales.">
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--red:#b3372b}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--red:#ff8a7d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:620px;margin:auto;padding:12px 12px 140px}h1{color:var(--leaf);margin:4px 0 10px}h2{font-size:1.1rem;margin:0 0 8px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
-input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
-input,select{width:100%;margin-bottom:8px}button{cursor:pointer;font-weight:600}button:disabled{opacity:.5}
-.go{background:var(--leaf);border-color:var(--leaf);color:var(--on);width:100%}
-.cat{color:var(--leaf);font-weight:800;padding:12px 0 4px;border-bottom:1px solid var(--line)}
-.dish{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.dish span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.qty{display:flex;align-items:center;gap:6px;flex:none}.qty button{width:44px;padding:0}.qty b{min-width:1.6em;text-align:center}
-.dish.sel{border:2px solid var(--leaf);border-radius:8px;background:#14603a1f;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}
-.out{opacity:.45}small{display:block;color:var(--mute)}.total{font-size:1.4rem;font-weight:800}
-#msg{color:var(--red)}[hidden]{display:none!important}
-#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 14px #0002;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px))}
-#bar>*{max-width:596px;margin:0 auto}.barrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.barrow .go{width:auto;min-width:150px}
-#done{text-align:center;padding:30px 16px}#done h2{font-size:1.8rem;color:var(--leaf)}
+:root{--bg:#eef2ec;--card:#fff;--ink:#17261c;--mute:#5d6b61;--line:#cfd8cf;--leaf:#14603a;--on:#fff;--gold:#c98a00;--red:#b3372b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101a14;--card:#19261e;--ink:#e8f0ea;--mute:#9fb0a4;--line:#304236;--leaf:#4fbf85;--on:#06210f;--gold:#f0b429;--red:#ff8a7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Anek Latin',system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:16px}h1{margin:0 0 10px;font-weight:800;color:var(--leaf)}h2{font-size:1.15rem;margin:0 0 8px}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{margin-bottom:14px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}.go,nav .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}
+input,select{width:100%;margin-bottom:8px}.row input,.row select{width:auto;flex:1;margin:0}
+.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.ticket{border-top:5px solid var(--gold)}.Delivered{border-top-color:var(--leaf)}.Cancelled{border-top-color:var(--red);opacity:.7}
+small{color:var(--mute);display:block}
+.ticket h2 a{color:inherit}.mark{background:#ffe08a;color:#17261c;font-weight:600;padding:6px 10px;border-radius:6px;margin:6px 0}.sum{display:flex;justify-content:space-between;font-size:1.3rem;font-weight:800}
+.total{font-size:1.8rem;font-weight:800;margin:8px 0}#msg{color:var(--red);min-height:1.4em}[hidden]{display:none!important}
+.cat{color:var(--leaf);font-weight:800;padding:14px 0 4px;border-bottom:1px solid var(--line)}
+.dish{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.dish .dn{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}.dish .pr{white-space:nowrap}
+.dish.sel{border:2px solid var(--leaf);border-radius:8px;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}.step{display:flex;align-items:center;gap:4px;flex:none}.step b{min-width:1.6em;text-align:center}
+button.ic{width:40px;padding:0;flex:none;display:inline-grid;place-items:center}.ic svg,.key svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.key{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:.85rem}.key span{display:flex;align-items:center;gap:4px}
+.cols>*{min-width:0}.line>span:first-child{min-width:0;overflow-wrap:anywhere}h2,.ticket b{overflow-wrap:anywhere}
+button,input,select{min-height:44px}button:disabled{opacity:.5}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.danger{color:var(--red)}
+#suggest{margin:-4px 0 8px}#suggest button{display:block;width:100%;text-align:left;margin-bottom:4px}
+.wide{width:100%;margin-bottom:8px}
+#call{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;margin:auto;display:flex;gap:8px;background:var(--card);border:2px solid var(--leaf);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#call .go{flex:1}
+#online{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:600px;margin:auto;z-index:2;display:flex;gap:8px;background:var(--card);border:2px solid var(--gold);border-radius:10px;padding:10px;box-shadow:0 4px 18px #0004}#online .go{flex:1}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.pills button{border-radius:22px;padding:6px 14px;font-size:.9rem}.pills .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}.Preparing{border-top-color:#2f6fb3}input[readonly]{opacity:.6}select:disabled{opacity:.6}
+.cat.ch{display:flex;align-items:center;gap:6px}.cat.ch>span{flex:1;min-width:0;overflow-wrap:anywhere}.cat.ch input{flex:1;min-width:0;margin:0}.empty{border-top:5px solid var(--line)}.occupied{border-top:5px solid var(--gold)}.badge{border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-weight:600;font-size:.9rem}.occupied .badge{background:var(--gold);border-color:var(--gold);color:#17261c}.sub{font-weight:800;margin-top:10px}button.mini{min-height:36px;padding:2px 10px;margin-left:8px}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.switch input{width:28px;height:28px;min-height:0;margin:0;flex:none}
+@media(max-width:600px){
+main{padding:10px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}nav button{padding:8px 0;font-size:.8rem}
+.box{padding:12px}.cols{grid-template-columns:minmax(0,1fr);gap:0}
+.row input,.row select{flex:1 1 140px}
+}
+.printrow{display:flex;gap:8px;margin:6px 0}.printrow button{flex:1}
+#printArea{display:none}@media print{body>*{display:none!important}body>#printArea{display:block!important;font:11px/1.3 monospace;color:#000;white-space:pre;margin:0}}
 .cat{padding:0}.cathead{display:flex;align-items:center;gap:8px;flex:1;width:100%;min-width:0;text-align:left;border:0;background:none;padding:8px 0;color:var(--leaf);font-weight:800}.cathead span{flex:1;min-width:0;overflow-wrap:anywhere}.cathead small{color:var(--mute);white-space:nowrap}.cathead em{font-style:normal;font-size:.8rem;background:var(--leaf);color:var(--on);border-radius:20px;padding:1px 8px;white-space:nowrap}
-.find{display:flex;gap:6px;margin-bottom:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;scroll-margin-top:env(safe-area-inset-top,0px)}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
-body.searching{padding-bottom:50vh}
-.call{display:block;text-align:center;text-decoration:none;font-weight:600;color:var(--leaf);background:var(--card);border:1px solid var(--leaf);border-radius:8px;padding:10px;margin-bottom:12px}
-.link{border:0;background:none;text-decoration:underline;color:var(--leaf);padding:8px 0}#area{text-overflow:ellipsis}input[readonly]{opacity:.7}
-.subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
-.cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
-.paypick{display:flex;gap:8px;margin:6px 0}.paypick label{flex:1;position:relative}.paypick input{position:absolute;opacity:0;inset:0;width:100%;margin:0}.paypick span{display:block;text-align:center;border:1px solid var(--line);border-radius:24px;padding:10px;font-weight:700}.paypick input:checked+span{background:var(--leaf);border-color:var(--leaf);color:var(--on)}.paypick input:focus-visible+span{outline:2px solid var(--leaf);outline-offset:2px}
-.tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
-.tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
-#done{overflow:hidden}
-.missing{outline:3px solid var(--red);outline-offset:2px}
+.find{display:flex;gap:6px;margin-bottom:6px}.find input{flex:1;min-width:0;margin:0}.find button{width:44px;padding:0;flex:none}
+.acc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:44px}.acc>summary::before{content:'▶';color:var(--leaf)}.acc[open]>summary::before{content:'▼'}
+.acc>summary h2{flex:1;min-width:0;margin:0}.acc>summary .badge{font-size:.75rem;text-align:right;max-width:45%}.acc[open]>summary{margin-bottom:8px}
+.lock{display:flex;gap:6px;margin-bottom:10px}.lock input{flex:1;min-width:0;margin:0}.rep{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}.rep summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;min-height:32px}.sun label{flex:0 1 36%;align-self:center;font-size:.85rem;white-space:normal}.nest{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}.nest>summary{cursor:pointer;font-weight:700;min-height:40px;align-content:center}#direct .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#direct .row button,#testBt{width:100%;margin-inline:0}.times>div{flex:1 1 100%;min-width:0;white-space:nowrap}#settings hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.paypick{display:flex;gap:8px;margin-bottom:8px}.paypick label{flex:1;position:relative}.paypick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}.paypick span{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--line);border-radius:8px;font-weight:700}.paypick input:checked+span{background:var(--leaf);border-color:var(--leaf);color:var(--on)}.paypick input:focus-visible+span{outline:2px solid var(--leaf);outline-offset:2px}.paypick input:disabled+span{opacity:.6}
+.pricebox .line{flex-wrap:wrap}.pin{display:flex;gap:6px;margin-left:auto}.pin input{width:7.5em;margin:0}
+.join{margin-bottom:8px}#tJoins{margin:6px 0}#tJoins .on{background:var(--leaf);color:var(--on);border-color:var(--leaf)}#split,#move{width:min(94vw,480px);max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px}#split::backdrop,#move::backdrop{background:#0008}#split label{display:flex;align-items:center;gap:10px;min-height:46px;border-bottom:1px solid var(--line)}#split label input{width:24px;height:24px;min-height:0;margin:0;flex:none}#split label span{flex:1;min-width:0;overflow-wrap:anywhere}#split .wide,#move .wide{margin:8px 0 0}#sheet .paidItems{margin:8px 0}.join>summary{cursor:pointer;list-style:none;text-align:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:10px;font-weight:600}.join .row{margin-top:6px}
+:root{--cart-bottom:72px}body.has-cart main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}body.has-cart #call{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+.lock input:disabled{opacity:.6;pointer-events:none}.lock.below{flex-wrap:wrap}.lock.below input{flex:1 1 100%}.lock.below button{flex:1}
 </style>
 <main>
-<h1>Order Online</h1>
-<div class="box" id="gate" role="status" hidden><p id="gateText"></p>
- <form id="check" hidden><label for="area">Enter your delivery location to check Sunday availability</label><input id="area" maxlength="200" placeholder="Delivery location" autocomplete="off"><button class="go">Check Availability</button></form>
- <button type="button" class="link" id="again" hidden>Check another location</button></div>
-<div id="shop" hidden>
- <a class="call" id="call" hidden>📞 Call Shop</a>
- <form class="box" id="form" novalidate><h2>Your Order Details</h2>
-  <div id="mode" class="paypick" role="radiogroup" aria-label="Order mode" tabindex="-1"><label><input type="radio" name="mode" value="delivery" checked><span>Home Delivery</span></label><label><input type="radio" name="mode" value="hostel"><span>Hostel Delivery</span></label><label><input type="radio" name="mode" value="takeaway"><span>Takeaway</span></label></div>
-  <input id="name" autocomplete="name" maxlength="60" placeholder="Name" aria-label="Name">
-  <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="10-digit phone number" aria-label="Phone number">
-  <select id="hostel" aria-label="Hostel" hidden style="width:100%;margin-bottom:8px;font:inherit;padding:10px"></select>
-  <input id="room" maxlength="60" placeholder="Room No. / Block" aria-label="Room number or block" hidden>
-  <input id="location" autocomplete="street-address" maxlength="200" placeholder="Delivery location" aria-label="Delivery location">
-  <div id="payment" class="paypick" role="radiogroup" aria-label="Payment mode" tabindex="-1"><label><input type="radio" name="pay" value="Cash"><span>Cash</span></label><label><input type="radio" name="pay" value="UPI"><span>UPI</span></label></div>
-  <div id="cartBox" hidden><h2>Your items</h2><div id="cart"></div>
-  <input id="note" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion" aria-label="Cooking Note / Instructions (optional)"></div></form>
- <div class="box"><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="menu"><small>Loading the menu…</small></div></div>
- <div id="msg" role="status"></div>
- <button class="go" id="send" type="submit" form="form">Place Order</button>
-</div>
-<div class="box" id="done" hidden><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 15-17"/></svg><h2>Order Received!</h2><span class="tag">Online Order</span><div id="summary"></div><p id="closeMsg" role="status" hidden>Order confirmed! You can now close this page.</p><button class="go" id="close" type="button">Done / Close</button></div>
+<h1>Order Counter</h1>
+<nav><button data-tab="new">New order</button><button data-tab="orders">Online Orders</button><button data-tab="dine">Dine-In</button><button data-tab="menu">Menu</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button></nav>
+<div id="msg" role="status">Loading…</div>
+
+<section id="new" class="cols">
+ <div class="box"><h2 id="orderTitle">Order</h2>
+  <div id="tableFields" hidden><label id="tPersonsBox">Number of Persons<select id="tPersons"></select></label><label>Seat / Table<select id="tSeat"></select></label><div id="tJoinBox" hidden><div>Combine tables <small>Occupied tables cannot be picked.</small></div><div class="row" id="tJoins"></div></div><small id="tNote" class="danger"></small></div>
+  <button class="wide" id="resume" hidden></button>
+  <input id="phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="Phone number (10 digits)" aria-label="Phone number"><div id="suggest"></div>
+  <button class="wide" id="recent" hidden>Pick from Recent Calls</button>
+  <input id="name" list="names" autocomplete="off" placeholder="Customer name (optional)"><datalist id="names"></datalist>
+  <input id="addr" autocomplete="off" placeholder="Delivery address">
+  <div id="method" class="paypick" role="radiogroup" aria-label="Payment method"><label><input type="radio" name="method" value="Cash" checked><span>Cash</span></label><label><input type="radio" name="method" value="UPI"><span>UPI</span></label></div>
+  <div id="paidNote" class="danger"></div><label>Cooking Note / Instructions<input id="cook" maxlength="200" placeholder="e.g., No sugar in juice, less spicy, no onion"></label>
+  <div class="row"><button class="go" id="place">Place order</button><button id="cancelEdit" hidden>Cancel edit</button></div></div>
+ <div class="box"><h2>Menu</h2><div class="find"><input id="find" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="find" aria-label="Clear search">×</button></div><div id="pick"></div></div>
+</section>
+
+<section id="orders" hidden>
+ <div class="pills" id="pills" role="group" aria-label="Filter orders"><button data-filter="">All Orders</button><button data-filter="New Order">New Orders</button><button data-filter="Preparing">Preparing</button><button data-filter="Out for Delivery">Out for Delivery</button><button data-filter="Delivered">Delivered</button><button data-filter="Cancelled">Cancelled</button><button data-filter="pending">Payment Pending</button></div>
+ <div class="box"><div class="row"><input id="date" type="date" aria-label="Orders on date"><button id="allDates">All dates</button></div>
+  <div class="row" style="margin-top:8px"><input id="q" type="tel" placeholder="Search by phone number"></div></div>
+ <div id="list"></div>
+</section>
+
+<section id="dine" hidden><div id="tables"></div></section>
+
+<section id="menu" hidden>
+ <div class="box"><h2 id="formTitle">Add a dish</h2><input id="dish" placeholder="Dish name"><input id="price" type="number" min="1" placeholder="Price (₹)"><select id="cat" aria-label="Category"></select><input id="newCat" placeholder="New category name" aria-label="New category name" hidden><div class="row"><button class="go" id="save">Save dish</button><button id="clear">Clear</button></div></div>
+ <div class="box"><h2>All dishes</h2><div class="find"><input id="findItem" type="text" inputmode="search" autocomplete="off" aria-label="Search dishes" placeholder="Search dish or initials (e.g., cfr)..."><button type="button" data-clear="findItem" aria-label="Clear search">×</button></div><div class="key" id="key"></div><div id="items"></div></div>
+</section>
+
+<section id="reports" hidden><div class="box"><div class="pills" id="presets"><button type="button" data-period="today">Today</button><button type="button" data-period="yesterday">Yesterday</button><button type="button" data-period="month">This Month</button></div><label>Date<input id="day" type="date"></label><div id="stats"></div></div><details class="box"><summary><b>Items Sold Breakdown</b></summary><div id="soldList"></div></details></section>
+
+<section id="settings" hidden>
+ <details class="box acc"><summary><h2>Account / Sign In</h2></summary><small id="cloudNote">Connecting…</small>
+  <div id="signIn"><input id="email" type="email" autocomplete="username" placeholder="Admin email" aria-label="Admin email"><input id="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><button class="go" id="login">Sign in</button></div>
+  <div class="row" id="signedIn" hidden><button id="logout">Sign out</button></div></details>
+ <details class="box acc"><summary><h2>Apps Script Web App</h2></summary><small id="scriptNote">Sign in under Account / Sign In to change this.</small>
+  <div id="scriptSettings" hidden><label for="scriptUrl">Push Script URL</label><div class="lock below"><input id="scriptUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" disabled><button type="button" data-edit="scriptUrl">Edit</button><button type="button" class="go" data-ok="scriptUrl" hidden>Confirm</button><button type="button" data-no="scriptUrl" hidden>Cancel</button></div></div></details>
+ <details class="box acc" id="syncCard"><summary><h2>Sync Menu</h2></summary></details>
+ <details class="box acc"><summary><h2>Online Store &amp; Hours</h2><span class="badge" id="bStore"></span></summary><small id="storeNote">Sign in under Account / Sign In to change these.</small>
+  <div id="shopSettings" hidden>
+   <label class="switch">Enable Shop Hours<input id="hoursOn" type="checkbox" role="switch"></label>
+   <div class="row times"><div><span>Opens <b id="openAP"></b></span><input id="openTime" type="time" aria-label="Opens at"></div><div><span>Closes <b id="closeAP"></b></span><input id="closeTime" type="time" aria-label="Closes at"></div></div>
+   <hr><label for="shopPhone">Shop Contact Phone</label><div class="lock"><input id="shopPhone" type="tel" maxlength="20" autocomplete="off" placeholder="Optional. Shows a Call Shop button" disabled><button type="button" data-edit="shopPhone">Edit</button><button type="button" class="go" data-ok="shopPhone" hidden>Confirm</button><button type="button" data-no="shopPhone" hidden>Cancel</button></div>
+   <hr><label for="editLimit">Order Edit Time Limit (minutes)</label><div class="lock"><input id="editLimit" type="number" min="0" inputmode="numeric" disabled><button type="button" data-edit="editLimit">Edit</button><button type="button" class="go" data-ok="editLimit" hidden>Confirm</button><button type="button" data-no="editLimit" hidden>Cancel</button></div>
+   <label for="alertSecs" style="display:block;margin-top:12px">New Order Alert Duration (seconds)</label><div class="lock"><input id="alertSecs" type="number" min="1" max="600" inputmode="numeric" disabled><button type="button" data-edit="alertSecs">Edit</button><button type="button" class="go" data-ok="alertSecs" hidden>Confirm</button><button type="button" data-no="alertSecs" hidden>Cancel</button></div>
+   <hr><label class="switch">Pause Online Orders Temporarily<input id="paused" type="checkbox" role="switch"></label>
+   <label class="switch">Sunday Special Orders<input id="sunSpecial" type="checkbox" role="switch"></label>
+   <div class="lock sun"><label for="sunPlace">Sunday Allowed Place Name</label><input id="sunPlace" maxlength="100" autocomplete="off" placeholder="Area allowed on Sunday" disabled><button type="button" data-edit="sunPlace">Edit</button><button type="button" class="go" data-ok="sunPlace" hidden>Confirm</button><button type="button" data-no="sunPlace" hidden>Cancel</button></div>
+   <label class="switch">Open Online Orders on Sunday (All Areas)<input id="sunAll" type="checkbox" role="switch"></label></div>
+  </details>
+ <details class="box acc"><summary><h2>Online Payments</h2><span class="badge" id="bPay"></span></summary><small id="payNote">Sign in under Account / Sign In to change these.</small>
+  <div id="paySettings" hidden>
+   <label class="switch">Enable Preloaded UPI Checkout<input id="upiOn" type="checkbox" role="switch"></label>
+   <hr><div class="row"><span style="flex:1;min-width:0;overflow-wrap:anywhere">Merchant UPI ID: <b id="upiShown">Not set</b></span><button type="button" id="upiChange">Change UPI ID</button></div>
+   <div class="lock below" id="upiEdit" hidden><input id="upiId" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" placeholder="name@bank" aria-label="Merchant UPI ID" disabled><button type="button" class="go" id="upiSave">Save</button><button type="button" id="upiCancel">Cancel</button></div>
+   <hr><label class="switch">Auto-Verify UPI Payments from Phone Notifications<input id="upiAuto" type="checkbox" role="switch"></label>
+   <div class="row"><button type="button" id="upiGrant">Grant Notification Access</button><span class="badge" id="upiAccess">Not Enabled</span></div>
+   <small>Works in the Android app. Always check your UPI app or bank before trusting a payment.</small></div></details>
+ <details class="box acc"><summary><h2>Printing</h2><span class="badge" id="bPrint"></span></summary><details class="nest"><summary>Direct Bluetooth Print (80mm)</summary><label class="switch">Direct Bluetooth Print<input id="bt" type="checkbox" role="switch"></label><small>On: prints in one tap, on the built-in printer chosen below, otherwise through RawBT. Off: opens Android's print screen, where you can also save a PDF.</small>
+  <div id="direct" hidden><label>Built-in ESC/POS printer<select id="printer"></select></label><div class="row"><button id="pairBt">Pair a new printer</button><button id="findBt">Show paired printers</button></div><button class="wide" id="testBt">Test print</button><small>Pair the printer in Android's Bluetooth screen once, come back, tap Show paired printers and choose it.</small></div></details></details>
+ <details class="box acc"><summary><h2>Incoming Calls &amp; Alerts</h2><span class="badge" id="bCalls"></span></summary><label class="switch">Caller autofill<input id="caller" type="checkbox" role="switch"></label><small id="callerNote"></small><button id="appSettings" hidden>Open app settings</button></details>
+ <details class="box acc"><summary><h2>Backup &amp; Restore</h2><span class="badge" id="bBackup"></span></summary><div class="row"><button class="go" id="export">Export data</button><button id="importData">Import data</button></div><input id="file" type="file" accept=".json,application/json" hidden><small>Export saves your dishes and orders to a file. Import adds them back and keeps what is already here.</small><div id="confirm" hidden><p id="confirmText"></p><div class="row"><button class="go" id="confirmYes">Import</button><button id="confirmNo">Cancel</button></div></div></details>
+</section>
 </main>
-<script>
-// Keeps the search box visible above the on-screen keyboard.
-const find = document.getElementById('find');
-find.addEventListener('focus', () => {
-  document.body.classList.add('searching');
-  // Wait for the keyboard animation before scrolling.
-  setTimeout(() => { if (document.activeElement === find) find.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 150);
+<pre id="printArea"></pre>
+<div id="online" role="alert" hidden><button class="go" id="onlineView"></button><button id="onlineX" aria-label="Close alert">×</button></div>
+<div id="call" role="status" hidden><button class="go" id="callUse"></button><button id="callX" aria-label="Dismiss">✕</button></div>
+<script src="toast.js"></script><script src="back.js"></script>
+<script type="module">
+import { initOos, oosBtn } from './oos.js';
+import { allLines } from './sync.js';
+import { kot, bill, base64, plain, tableLine } from './receipt.js';
+import './delivery.js';
+import './billui.js';
+import { PRICE_FIRST, needsPrice, priceRows, hasUnpriced } from './price.js';
+import { cartBar, customBar } from './cartbar.js';
+import { payments } from './payui.js';
+import { TABLES, PERSONS, isSeat, seatText, joinedOf, billName, takenBy, freeSeats, autoSeat, canCombine, seatsAt, maxParty, personsFor, capacity, suggestJoins } from './seats.js';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+Number(n).toLocaleString('en-IN'), dayOf=t=>new Date(t).toLocaleDateString('en-CA');
+const amount=i=>needsPrice(i)?'No price':rs(i.p*i.q);
+// Price boxes for unpriced items, and for custom items until the bill is paid.
+const priceDraft={};
+document.addEventListener('input',e=>{if(e.target.dataset.price)priceDraft[e.target.dataset.price]=e.target.value});
+document.head.insertAdjacentHTML('beforeend','<style>.prow{display:flex;justify-content:space-between;align-items:center;gap:8px}.prow .pin{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0}.prow input{width:6em;margin:0}.prow [hidden]{display:none}.flock{display:flex;gap:8px;align-items:center}.flock input{flex:1;min-width:0}</style>');
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-pedit]');if(!b)return;
+ const row=b.closest('.prow'),input=row.querySelector('input');
+ priceDraft[b.dataset.pedit]=input.value;
+ row.querySelector('[data-shut]').hidden=true;row.querySelector('[data-open]').hidden=false;input.focus();
 });
-// The extra space stays while there is search text, so tapping + or - does not make the page jump.
-find.addEventListener('blur', () => setTimeout(() => {
-  if (document.activeElement !== find && !find.value.trim()) document.body.classList.remove('searching');
-}, 300));
-// Tapping × keeps the keyboard open.
-const clrBtn = document.querySelector('[data-clear]');
-if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
+function priceBox(o){
+ const rows=priceRows(o).filter(r=>needsPrice(r.item)||(r.item.custom&&o.paid!=='Paid'));
+ if(!rows.length||o.status==='Cancelled')return'';
+ return `<div class="pricebox">${rows.map(({list,b,i,item})=>{const key=`${o.id}:${list}:${b}:${i}`;if(o.orderType!=='dine-in'){const open=key in priceDraft;return `<div class="line prow"><span>${esc(item.q)} × ${esc(item.n)}</span><span class="pin"><span data-shut ${open?'hidden':''}>${rs(item.p*item.q)} · <button type="button" data-pedit="${esc(key)}">Edit</button></span><span data-open ${open?'':'hidden'}>₹ <input type="number" min="1" step="any" inputmode="decimal" placeholder="amount" aria-label="Price for one ${esc(item.n)}" data-price="${esc(key)}" value="${esc(priceDraft[key]??(item.p>0?item.p:''))}">${btn('setPrice',o.id,'Save',`data-list="${list}" data-b="${b}" data-i="${i}"`)}</span></span></div>`}return `<div class="line"><span>${esc(item.q)} × ${esc(item.n)}<small>Price for one</small></span><span class="pin"><input type="number" min="1" step="any" inputmode="decimal" placeholder="₹ Price" aria-label="Price for ${esc(item.n)}" data-price="${esc(key)}" value="${esc(priceDraft[key]??(item.p>0?item.p:''))}">${btn('setPrice',o.id,'Save',`data-list="${list}" data-b="${b}" data-i="${i}"`)}</span></div>`}).join('')}${hasUnpriced(o)?`<div class="danger" role="alert">${PRICE_FIRST}</div>`:''}</div>`
+}
+async function setPrice(o,b){
+ const {list,b:batch,i}=b.dataset,key=`${o.id}:${list}:${batch}:${i}`;
+ const p=Number(b.parentElement.querySelector('input').value);
+ if(!(p>0))return say('Enter a price above zero.');
+ const copy=structuredClone(o),item=(list==='items'?copy.items:copy[list]?.[+batch]?.items)?.[+i];
+ if(!item)return;
+ copy.total+=(p-item.p)*item.q;item.p=p;
+ delete priceDraft[key];
+ if(await put('orders',copy))say('Price added.')
+}
+const STAT=['New Order','Preparing','Out for Delivery','Delivered','Cancelled'], PAY=['Cash','UPI'];
+// Orders saved as Out for Delivery count as New Order.
+const statusOf=o=>STAT.includes(o.status)?o.status:'New Order';
+let monthly=false,menu=[],orders=[],cart={},editing=null,editId=null,table=null,tseat='',seatLocked=false,tpersons='1',tjoins=[],joinsTouched=false,editSeen='',seatPicked=false,held=[],filter='',auto={name:'',addr:''},db=null,cloud=null;
+const cat=m=>m.c||'Other';
+const say=t=>$('msg').textContent=t||'';
+const local={get:k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return[]}}};
+const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON={off:svg('M12 3a9 9 0 100 18 9 9 0 000-18zM5.6 5.6l12.8 12.8'),on:svg('M4 12l5 5L20 6'),edit:svg('M4 20h4L19 9l-4-4L4 16zM13 7l4 4'),del:svg('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5')};
+const btn=(act,id,label,extra='')=>`<button data-act="${act}" data-id="${esc(id)}" ${extra}>${label}</button>`;
+const ic=(act,id,icon,label)=>btn(act,id,ICON[icon],`class="ic" aria-label="${esc(label)}" title="${esc(label)}"`);
+const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+
+async function put(col,obj){
+ const {id,...data}=obj;
+ try{
+  if(db) await db.doc(col+'/'+id).set(data);
+  else{const a=[...(col==='menu'?menu:orders)],i=a.findIndex(x=>x.id===id);i<0?a.unshift(obj):a[i]=obj;localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
+  if(col==='menu')cloud?.save(obj);else cloud?.ordersChanged();
+  say();return true
+ }catch{say('Could not save. The storage may be full. Export your data, then try again.');return false}
+}
+async function remove(col,id){
+ try{
+  if(db)await db.doc(col+'/'+id).delete();
+  else{const a=(col==='menu'?menu:orders).filter(x=>x.id!==id);localStorage.setItem(col,JSON.stringify(a));col==='menu'?menu=a:orders=a;draw()}
+  if(col==='menu')cloud?.remove(id);else cloud?.ordersChanged();
+  return true
+ }catch{say('Could not delete. Try again.');return false}
+}
+
+const inOrder=()=>[...menu].sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));
+const categories=()=>[...new Set(inOrder().map(cat))];
+// "Chicken" appears in several categories, so repeated names carry their category.
+const label=m=>menu.filter(x=>x.n===m.n).length>1?`${m.n} (${cat(m)})`:m.n;
+// Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
+const matches=(name,category,query)=>{
+ const q=query.trim().toLowerCase();
+ return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+};
+const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
+const opened={pick:new Set(),items:new Set()},searched={};
+const catQty=c=>menu.filter(m=>cat(m)===c).flatMap(inCart).reduce((t,k)=>t+cart[k].q,0);
+// Clearing a search folds the list again, leaving categories with selected dishes open.
+function searching(list,input){
+ const on=!!$(input).value.trim();
+ if(searched[list]&&!on)opened[list]=new Set(list==='pick'?menu.map(cat).filter(catQty).slice(0,1):[]);
+ return searched[list]=on;
+}
+const catHead=(c,rows,open)=>`<div class="cat">${fold(c,rows.length,open,catOff(c)?' <small>Unavailable</small>':'',catQty(c),'data-list="pick"')}</div>`;
+const catOff=c=>{const d=menu.filter(m=>cat(m)===c);return d.length>0&&d.every(m=>m.coff)};
+const list=(dishes,cell,head=catHead,mark=()=>'',isOpen=()=>true)=>categories().map(c=>{const rows=dishes.filter(m=>cat(m)===c).sort((a,b)=>(a.o??Infinity)-(b.o??Infinity));return rows.length?head(c,rows,isOpen(c))+(isOpen(c)?rows:[]).map(m=>`<div class="dish${mark(m)}"><span class="dn">${esc(m.n)}${m.coff?'<small>Category unavailable</small>':m.on?'':'<small>Out of Stock</small>'}</span><span class="pr">${m.p>0?rs(m.p):'No price'}</span>${cell(m)}</div>`).join(''):''}).join('');
+let renaming=null,renameText='';
+const menuHead=(c,rows,open)=>renaming===c
+ ?`<div class="cat ch"><input id="catName" aria-label="Category name" value="${esc(renameText)}">${btn('catSave',c,'Save','class="go"')}${btn('catCancel',c,'Cancel')}</div>`
+ :`<div class="cat ch">${fold(c,rows.length,open,catOff(c)?'<small>Unavailable</small>':'',0,'data-list="items"')}${ic('catToggle',c,catOff(c)?'on':'off',catOff(c)?'Mark category Available':'Mark category Unavailable')}${ic('catEdit',c,'edit','Edit category name')}${ic('catDel',c,'del','Delete category')}</div>`;
+document.addEventListener('input',e=>{if(e.target.id==='catName')renameText=e.target.value});
+async function updateCategory(c,change){for(const m of menu.filter(x=>cat(x)===c))if(!await put('menu',{...m,...change}))return false;return true}
+async function categoryAction(act,c,sure){
+ if(act==='catToggle')await updateCategory(c,{coff:!catOff(c)});
+ if(act==='catEdit'){renaming=c;renameText=c;draw();$('catName').focus()}
+ if(act==='catCancel'){renaming=null;draw()}
+ if(act==='catSave'){
+  const n=renameText.trim();
+  if(!n)return say('Enter a category name.');
+  if(categories().some(x=>x!==c&&x.toLowerCase()===n.toLowerCase()))return say('Another category already has that name.');
+  renaming=null;
+  if(n===c)return draw();
+  await updateCategory(c,{c:n})
+ }
+ if(act==='catDel'){
+  const dishes=menu.filter(m=>cat(m)===c);
+  if(sure(`Delete ${dishes.length}?`))for(const m of dishes)if(!await remove('menu',m.id))break
+ }
+}
+function drawCats(pick=$('cat').value){
+ const all=categories();
+ $('cat').innerHTML='<option value="">Choose a category</option>'+all.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')+'<option value="+">+ New category</option>';
+ $('cat').value=pick==='+'||all.includes(pick)?pick:'';
+ $('newCat').hidden=$('cat').value!=='+'
+}
+const cartTotal=()=>Object.values(cart).reduce((t,c)=>t+c.p*c.q,0);
+// The cart lines for a menu dish, matched the same way addDish matches them.
+const inCart=m=>Object.keys(cart).filter(k=>cart[k].n===label(m)&&cart[k].p===m.p);
+function drawPick(){
+ const all=searching('pick','find'),found=menu.filter(m=>matches(m.n,cat(m),$('find').value));
+ const cell=m=>{
+  const keys=inCart(m),q=keys.reduce((t,k)=>t+cart[k].q,0),k=keys.at(-1);
+  if(!q)return m.on&&!m.coff?btn('add',m.id,'Add'):'';
+  return `<span class="step">${btn('less',k,'−',`class="ic" aria-label="Remove one ${esc(m.n)}"`)}<b>${q}</b>${btn('more',k,'+',`class="ic" aria-label="Add one ${esc(m.n)}"`)}</span>`
+ };
+ $('pick').innerHTML=found.length?list(found,cell,catHead,m=>inCart(m).length?' sel':'',c=>all||opened.pick.has(c)):menu.length?'<small>No matching dish.</small>':'<small>No dishes yet. Add them under Menu.</small>';
+}
+const drawer=cartBar({onOpen:()=>placeLabel(),unpricedText:'Price not set'});
+customBar({after:$('pick').previousElementSibling,onAdd:(n,q)=>{cart[crypto.randomUUID()]={n,p:0,q,custom:true};drawCart()}});
+// The same cooking note as on the form, placed above the Subtotal.
+const drawerCook=$('cook').cloneNode();drawerCook.id='drawerCook';drawerCook.setAttribute('aria-label','Cooking Note / Instructions');
+drawer.sum.before(drawerCook);
+drawerCook.addEventListener('input',()=>$('cook').value=drawerCook.value);
+$('cook').addEventListener('input',()=>drawerCook.value=$('cook').value);
+const placeBtn=document.createElement('button');placeBtn.type='button';placeBtn.className='go';drawer.footer.append(placeBtn);
+// What the order form still needs before it can be placed.
+const missing=()=>table||editId?null:!/^\d{10}$/.test($('phone').value)?'phone':!$('addr').value.trim()?'addr':null;
+function placeLabel(){placeBtn.textContent=missing()?'Scroll to Details':$('place').textContent}
+placeBtn.onclick=()=>{
+ const id=missing();drawer.close();
+ if(!id)return $('place').click();
+ say(id==='phone'?'The phone number must be exactly 10 digits.':'Add a delivery location.');
+ $(id).focus({preventScroll:true});$(id).scrollIntoView({behavior:'smooth',block:'center'})
+};
+function drawBar(){
+ drawer.update(Object.entries(cart).map(([k,c])=>{
+  const m=menu.find(x=>label(x)===c.n&&x.p===c.p);
+  return {name:m?`${m.n} (${cat(m)})`:c.n,price:c.p,qty:c.q,minus:`data-act="less" data-id="${esc(k)}"`,plus:`data-act="more" data-id="${esc(k)}"`}
+ }),!$('new').hidden);
+ placeLabel()
+}
+function drawOosEdit(){
+ const o=editId?orders.find(x=>x.id===editId):table&&seatLocked?openBill(table,tseat):null;
+ let box=$('oosEdit');
+ if(!box){box=document.createElement('div');box.id='oosEdit';box.className='box';$('new').prepend(box)}
+ box.hidden=!o;
+ box.innerHTML=o?'<div class="sub">Dishes on this order</div>'+allLines(o).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${oosBtn(o,i)}</span></div>`).join(''):'';
+}
+function drawCart(){
+ drawOosEdit();
+ // Changes made in the drawer must not move the menu behind it.
+ const before=drawer.isOpen()?$('pick').getBoundingClientRect().top:null;
+ drawPick();
+ drawerCook.value=$('cook').value;
+ const old=orders.find(o=>o.id===editId);
+ $('paidNote').textContent=old&&old.paid==='Paid'&&cartTotal()>old.total?`${rs(old.total)} was already paid. After saving, set the order to Pending if the extra ${rs(cartTotal()-old.total)} is not collected.`:'';
+ drawBar();
+ if(before!==null)scrollBy({top:$('pick').getBoundingClientRect().top-before,behavior:'instant'})
+}
+function addDish(m){
+ const n=label(m),k=Object.keys(cart).find(k=>cart[k].n===n&&cart[k].p===m.p);
+ if(k)cart[k].q++;else cart[crypto.randomUUID()]={n,p:m.p,q:1};drawCart()
+}
+
+function draw(){
+ const all=searching('items','findItem'),shown=menu.filter(m=>matches(m.n,cat(m),$('findItem').value));
+ drawCats();
+ const empty='<small>No dishes yet. Add them under Menu.</small>';
+ const none=menu.length?'<small>No matching dish.</small>':empty;
+ $('items').innerHTML=shown.length?list(shown,m=>ic('toggle',m.id,m.on?'off':'on',m.on?'Mark Out of Stock':'Mark In Stock')+ic('edit',m.id,'edit','Edit')+ic('del',m.id,'del','Remove'),menuHead,()=>'',c=>all||opened.items.has(c)):none;
+
+ const q=$('q').value.replace(/\D/g,''),d=$('date').value,fl=filter;
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('on',b.dataset.filter===filter));
+ const rows=orders.filter(o=>o.orderType!=='dine-in'&&o.phone.replace(/\D/g,'').includes(q)&&(!d||dayOf(o.ts)===d)&&(!fl||(fl==='pending'?o.paid==='Pending'&&statusOf(o)!=='Cancelled':statusOf(o)===fl))).sort((a,b)=>b.ts-a.ts);
+ $('list').innerHTML=rows.map(o=>`<div class="box ticket ${statusOf(o).split(' ')[0]}">
+ <div class="head"><h2><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></h2>${ic('delOrder',o.id,'del','Delete order')}</div><small>${new Date(o.ts).toLocaleString('en-IN')}${o.online?' · Online order':''}</small>${o.note?`<div class="danger">${esc(o.note)}</div>`:''}<div><b>${esc(o.addr)}</b></div>${o.name?`<small>${esc(o.name)}</small>`:''}
+ ${o.items.filter(i=>o.status==='Cancelled'||!(needsPrice(i)||(i.custom&&o.paid!=='Paid'))).map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)} ${oosBtn(o,i)}</span></div>`).join('')}
+ <div class="mark sum"><span>Total</span><span>${rs(o.total)}</span></div>
+ ${priceBox(o)}
+ ${(o.extras||[]).length?'<div class="sub">Additional</div>'+o.extras.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)} ${oosBtn(o,i)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${-b-1}"`)}`).join(''):''}
+ ${(o.added||[]).length?'<div class="sub">Additional</div>'+o.added.map((x,b)=>`<small>Added at ${time(x.ts)}: ${x.items.map(i=>`${i.q} × ${esc(i.n)} ${oosBtn(o,i)}`).join(', ')}</small>${btn('printExtra',o.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`).join(''):''}
+ ${[o.cook,...(o.extras||[]).map(x=>x.cook)].filter(Boolean).map(c=>`<div class="danger">Note: ${esc(c)}</div>`).join('')}
+ <div class="printrow">${btn('printKot',o.id,'Print KOT')}${btn('printBill',o.id,'Print Bill',hasUnpriced(o)?'disabled':'')}</div>
+ ${btn('editOrder',o.id,'Edit order / add dishes','class="wide"')}
+ <label>Status<select data-k="status" data-id="${esc(o.id)}">${opts(STAT,statusOf(o))}</select></label>
+ <div class="row"><select aria-label="Payment method" data-k="method" data-id="${esc(o.id)}">${opts(PAY.includes(o.method)?PAY:[...PAY,o.method],o.method)}</select><select aria-label="Payment status" data-k="paid" data-id="${esc(o.id)}">${opts(['Pending','Paid'],o.paid)}</select></div></div>`).join('')||'<small>No orders match.</small>';
+
+ // A table's bill counts once it is paid, on the day it was paid.
+  const today=dayOf(Date.now()),yesterday=dayOf(new Date().setDate(new Date().getDate()-1));
+ for(const b of $('presets').children)b.classList.toggle('on',b.dataset.period==='month'?monthly:!monthly&&$('day').value===(b.dataset.period==='today'?today:yesterday));
+ const day=orders.filter(o=>statusOf(o)!=='Cancelled'&&(o.orderType!=='dine-in'||o.closedAt)&&(monthly?dayOf(o.closedAt||o.ts).slice(0,7)===dayOf(Date.now()).slice(0,7):dayOf(o.closedAt||o.ts)===$('day').value)),sum=a=>a.reduce((s,o)=>s+o.total,0);
+ const sold=a=>a.flatMap(allItems).filter(i=>i.n!=='Delivery Charge').reduce((s,i)=>s+i.q,0);
+ const openReports=new Set([...$('stats').querySelectorAll('details[open]')].map(d=>d.dataset.t));
+ $('stats').innerHTML=[['Online Orders Report',day.filter(o=>o.orderType!=='dine-in')],['Dine-In Report',day.filter(o=>o.orderType==='dine-in')],['Combined Grand Total',day]].map(([title,a])=>`<details class="rep" data-t="${title}"${openReports.has(title)?' open':''}><summary><b>${title}</b><span class="badge">${a.length} order${a.length===1?'':'s'} · ${rs(sum(a))}</span></summary>`+[['Orders',a.length],['Items sold',sold(a)],...[['Cash Collected','Paid','Cash'],['UPI Collected','Paid','UPI']].map(([k,p,m])=>[k,rs(sum(a.filter(o=>o.paid===p&&o.method===m)))]),['Pending Payment',rs(sum(a.filter(o=>o.paid!=='Paid')))],['Revenue',rs(sum(a))]].map(([k,v])=>`<div class="line"><span>${k}</span><b>${v}</b></div>`).join('')+'</details>').join('');
+ const by=new Map();
+ for(const i of day.flatMap(allItems))if(i.n!=='Delivery Charge'){const t=by.get(i.n)||{q:0,r:0};t.q+=i.q;t.r+=i.p*i.q;by.set(i.n,t)}
+ $('soldList').innerHTML=[...by].sort((a,b)=>b[1].q-a[1].q||b[1].r-a[1].r).map(([n,t])=>`<div class="line"><span>${t.q} × ${esc(n)}</span><b>${rs(t.r)}</b></div>`).join('')||'<small>Nothing sold in this period.</small>';
+ $('names').innerHTML=[...new Set(orders.map(o=>o.name).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
+ drawTables();refreshSeat();drawCart()
+}
+
+// ---- customer details
+const tenDigits=v=>{let d=String(v).replace(/\D/g,'');if(d.length===12&&d.startsWith('91'))d=d.slice(2);if(d.length===11&&d[0]==='0')d=d.slice(1);return d.slice(0,10)};
+const newest=()=>[...orders].sort((a,b)=>b.ts-a.ts);
+const customer=phone=>newest().find(o=>tenDigits(o.phone)===phone);
+function phoneChanged(){
+ const v=$('phone').value=tenDigits($('phone').value);
+ const hit=v.length===10&&customer(v);
+ for(const k of ['name','addr']){
+  // Remove what was filled in for the previous number, but keep anything typed by hand.
+  if(auto[k]&&$(k).value===auto[k]){$(k).value='';auto[k]=''}
+  if(hit&&!$(k).value&&hit[k]){$(k).value=auto[k]=hit[k]}
+ }
+ const hits=v.length<3||v.length===10?[]:[...new Set(newest().map(o=>tenDigits(o.phone)))].filter(p=>p.includes(v)).slice(0,5);
+ $('suggest').innerHTML=hits.map(p=>{const o=customer(p);return btn('pickPhone',p,esc(p)+(o.name?' · '+esc(o.name):''))}).join('');
+}
+function usePhone(p){$('phone').value=p;phoneChanged()}
+$('phone').addEventListener('input',()=>{if(!editId)phoneChanged()});
+for(const k of ['phone','name','addr']){
+ const input=$(k),row=document.createElement('div'),b=document.createElement('button');
+ row.className='flock';input.before(row);b.type='button';b.textContent='Edit';b.hidden=true;row.append(input,b);
+ b.onclick=()=>{
+  if(input.disabled){input.disabled=false;b.textContent='Confirm';return input.focus()}
+  const v=input.value.trim();
+  if(k==='phone'&&!/^\d{10}$/.test(v))return say('The phone number must be exactly 10 digits.');
+  if(k==='addr'&&!v)return say('Add a delivery location.');
+  input.value=v;input.disabled=true;b.textContent='Edit';say();
+ };
+}
+// Stops the keyboard closing before the tap on a suggestion lands.
+$('suggest').addEventListener('mousedown',e=>e.preventDefault());
+
+// ---- dine-in tables
+const openBill=(n,seat='')=>orders.find(o=>o.orderType==='dine-in'&&o.tableNumber===n&&(o.seat||'')===seat&&!o.closedAt);
+const openBills=n=>orders.filter(o=>o.orderType==='dine-in'&&o.tableNumber===n&&!o.closedAt).sort((a,b)=>(a.seat||'').localeCompare(b.seat||''));
+// The bill that has joined table n to its own table, and the seats in use at n.
+const hostOf=n=>orders.find(o=>o.orderType==='dine-in'&&!o.closedAt&&joinedOf(o).includes(n));
+const takenAt=n=>hostOf(n)?'WHOLE':takenBy(openBills(n).map(o=>({seat:o.seat||''})));
+const isFree=n=>!openBills(n).length&&!hostOf(n);
+const where=(n,seat='')=>billName(openBill(n,seat)||{tableNumber:n,seat});
+const joinable=n=>TABLES.filter(m=>m!==n&&canCombine(m));
+// Seat choices for a new party at the table on the order form.
+function refreshSeat(){
+ if(!table)return;
+ let choices=[tseat];
+ if(!seatLocked){
+  if(Number(tpersons)>maxParty(table))tpersons=String(maxParty(table));
+  const taken=takenAt(table),auto=autoSeat(tpersons,taken,table);
+  choices=auto===null?[]:[...new Set([auto,...(taken.length?[]:['']),...freeSeats(taken,table)])];
+  if(!seatPicked||!choices.includes(tseat))tseat=auto??''
+  $('tPersons').innerHTML=opts(personsFor(table),tpersons)
+ }
+ $('tSeat').innerHTML=choices.map(c=>`<option value="${c}">${seatText(c)}</option>`).join('')||'<option>No free seat</option>';
+ $('tSeat').value=tseat;
+ drawJoins()
+}
+// Tables 6 to 10 can be combined. Enough free neighbours are picked for the party until staff choose.
+function drawJoins(){
+ const can=!!table&&!seatLocked&&canCombine(table)&&!takenAt(table).length&&tseat==='';
+ const free=can?joinable(table).filter(isFree):[];
+ tjoins=tjoins.filter(n=>free.includes(n));
+ if(can&&!joinsTouched)tjoins=suggestJoins(table,tpersons,free);
+ $('tJoinBox').hidden=!can;
+ $('tJoins').innerHTML=can?joinable(table).map(n=>{const on=tjoins.includes(n),busy=!free.includes(n);return `<button type="button" data-tjoin="${n}" class="${on?'on':''}" aria-pressed="${on}" ${busy?'disabled':''}>Table ${n}${busy?' (occupied)':''}</button>`}).join(''):'';
+ $('tNote').textContent=!table||seatLocked?'':!takenAt(table).length&&Number(tpersons)>capacity(table,tjoins)?`Too many for ${tjoins.length?'these tables':'this table'}: combine more tables.`:''
+}
+document.addEventListener('click',e=>{
+ const n=+e.target.closest('[data-tjoin]')?.dataset.tjoin;if(!n)return;
+ tjoins=tjoins.includes(n)?tjoins.filter(x=>x!==n):[...tjoins,n].sort((a,b)=>a-b);joinsTouched=true;drawJoins()
+});
+const allItems=o=>[...o.items,...(o.extras||[]).flatMap(x=>x.items)];
+const sumItems=a=>a.reduce((t,i)=>t+i.p*i.q,0);
+const time=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+function addToTable(n,seat,items,{cook,persons='1',ts=Date.now(),key,joined=[]}={}){
+ const t=openBill(n,seat),keys=key?[key]:[];
+ if(t)return put('orders',{...t,extras:[...(t.extras||[]).map(x=>({...x,kitchen:x.kitchen||t.kitchen})),{ts,items,kitchen:'Preparing',...(key?{key}:{}),...(cook?{cook}:{})}],total:t.total+sumItems(items),keys:[...(t.keys||[]),...keys]});
+ return put('orders',{id:key||crypto.randomUUID(),orderType:'dine-in',tableNumber:n,seat,persons,ts,items,extras:[],total:sumItems(items),kitchen:'Preparing',paid:'Pending',method:'',status:'New Order',phone:'',name:'',addr:'',keys,...(joined.length?{joinedTables:joined}:{}),...(cook?{cook}:{})})
+}
+function joinBox(t,data){
+ const n=t.tableNumber;
+ if(!canCombine(n))return'';
+ const joined=joinedOf(t);
+ const add=joinable(n).filter(m=>!joined.includes(m)).map(m=>isFree(m)?btn('tableJoinAdd',n,`+ Table ${m}`,`${data} data-join="${m}"`):`<button type="button" disabled>Table ${m} (occupied)</button>`).join('');
+ return `<details class="join"><summary>Combine Tables</summary><div class="row">${joined.map(m=>btn('tableUnjoin',n,`Unjoin Table ${m}`,`${data} data-join="${m}"`)).join('')}${add}</div></details>`
+}
+// Items already paid for through Split Bill.
+function paidItems(t){
+ const parts=orders.filter(o=>o.splitOf===t.id&&o.closedAt&&o.paid==='Paid').sort((a,b)=>a.closedAt-b.closedAt);
+ if(!parts.length)return'';
+ return `<details class="nest paidItems"><summary>Paid Items · ${rs(parts.reduce((s,o)=>s+o.total,0))}</summary>${parts.map(p=>`<small>${time(p.closedAt)} · ${esc(p.method)}</small>${p.items.map(i=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)}</span></div>`).join('')}${btn('printBill',p.id,'Print Paid Bill','class="wide"')}`).join('')}</details>`
+}
+function billCard(t){
+ const n=t.tableNumber,seat=t.seat||'',data=`data-seat="${seat}"`;
+ const lines=(items,b)=>items.map((i,k)=>`<div class="line"><span>${esc(i.q)} × ${esc(i.n)}</span><span>${amount(i)} ${oosBtn(t,i)}${btn('tableLess',n,'−',`class="mini" ${data} data-b="${b}" data-i="${k}" aria-label="Remove one ${esc(i.n)}"`)}</span></div>`).join('');
+ const extras=(t.extras||[]).map((x,b)=>x.items.length?`<small>Ordered at ${time(x.ts)}</small>${lines(x.items,b)}${x.cook?`<div class="danger">Note: ${esc(x.cook)}</div>`:''}<button type="button" class="chip wide k ${x.kitchen||t.kitchen}" data-kb="${b}" data-id="${esc(t.id)}">Kitchen: ${esc(x.kitchen||t.kitchen)}</button>${btn('printExtra',t.id,'Print Additional KOT',`class="wide" data-b="${b}"`)}`:'').join('');
+ const allowed=personsFor(n),persons=allowed.includes(t.persons)?allowed:[...allowed,t.persons||'Not set'];
+ return `<div class="box occupied"><div class="head"><h2>${billName(t)}</h2><span class="badge">Occupied</span></div>
+  <small>First order at ${time(t.ts)}${dayOf(t.ts)!==dayOf(Date.now())?' on '+new Date(t.ts).toLocaleDateString('en-IN'):''}</small>
+  <label>Number of persons<select data-k="persons" data-id="${esc(t.id)}" ${t.persons?'disabled':''}>${opts(persons,t.persons||'Not set')}</select></label>
+  <label>Kitchen status<select data-k="kitchen" data-id="${esc(t.id)}">${opts(['Preparing','Served'],t.kitchen)}</select></label>
+  ${paidItems(t)}
+  <div class="sub">Initial Order</div>${lines(t.items,-1)}
+  ${t.cook?`<div class="danger">Note: ${esc(t.cook)}</div>`:''}
+  ${btn('printKot',t.id,'Print KOT','class="wide"')}
+  ${extras?'<div class="sub">Additional</div>'+extras:''}
+  <div class="mark sum"><span>Grand Total</span><span>${rs(t.total)}</span></div>
+  ${priceBox(t)}
+  ${btn('printBill',t.id,'Print Bill',`class="wide" ${hasUnpriced(t)?'disabled':''}`)}
+  ${btn('tableSplit',n,'Split Bill',`class="wide" ${data}`)}
+  ${btn('tableAdd',n,'Add dishes',`class="wide" ${data}`)}
+  ${joinBox(t,data)}
+  <div><b>Bill: Unpaid</b></div><div class="row pay">${btn('payCash',n,'Paid — Cash',`class="go" ${data} ${hasUnpriced(t)?'disabled':''}`)}${btn('payUPI',n,'Paid — UPI',`class="go" ${data} ${hasUnpriced(t)?'disabled':''}`)}${btn('tableMove',n,'Move Table',data)}${btn('tableClear',n,'Clear without bill',data)}</div></div>`
+}
+function drawTables(){
+ $('tables').innerHTML=TABLES.map(n=>{
+  const bills=openBills(n);
+  const host=hostOf(n);
+  if(!bills.length&&host)return `<div class="box empty"><div class="head"><h2>Table ${n}</h2><span class="badge">Joined → Table ${host.tableNumber}</span></div></div>`;
+  if(!bills.length)return `<div class="box empty"><div class="head"><h2>Table ${n}</h2><span class="badge">Empty</span></div>${btn('tableNew',n,'Add order','class="wide"')}</div>`;
+  return bills.map(billCard).join('')+(freeSeats(takenAt(n),n).length?btn('tableNew',n,`Add another seat at Table ${n}`,'class="wide"'):'')
+ }).join('')+paidToday()
+}
+// Paid bills stay printable for the rest of the day.
+function paidToday(){
+ const done=orders.filter(o=>o.orderType==='dine-in'&&o.closedAt&&o.paid==='Paid'&&dayOf(o.closedAt)===dayOf(Date.now())).sort((a,b)=>b.closedAt-a.closedAt);
+ return done.length?`<div class="box"><h2>Paid today</h2>${done.map(t=>`<div class="line"><span>${billName(t)}${t.splitOf?' (split)':''}<small>${time(t.closedAt)} · ${rs(t.total)} · ${esc(t.method)}</small></span><span class="chip done">Paid</span>${btn('printBill',t.id,'Print Bill')}<details class="more"><summary aria-label="More actions">⋮</summary><div><button type="button" data-unpay="${esc(t.id)}">Revert to Unpaid</button></div></details></div>`).join('')}</div>`:''
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-unpay]');if(!b)return;
+ b.closest('details').open=false;
+ const t=orders.find(o=>o.id===b.dataset.unpay);if(!t||t.paid!=='Paid')return;
+ const parent=t.splitOf&&orders.find(o=>o.id===t.splitOf&&!o.closedAt);
+ if(parent){
+  if(!confirm(`Put these items back on ${billName(parent)}? This will deduct ${rs(t.total)} from today's paid revenue until settled again.`))return;
+  const back={ts:Date.now(),items:t.items,kitchen:'Served'};
+  if(await put('orders',{...parent,extras:[...(parent.extras||[]),back],total:parent.total+t.total})){await remove('orders',t.id);say('The items are back on the bill.')}
+  return
+ }
+ const n=t.tableNumber,taken=takenAt(n);
+ if(taken==='WHOLE'||(t.seat?[...t.seat].some(x=>taken.includes(x)):taken.length>0))return say(`Table ${n} is in use. Settle that bill first, then revert this one.`);
+ if(!confirm(`Are you sure you want to mark this bill as Unpaid? This will deduct ${rs(t.total)} from today's paid revenue until settled again.`))return;
+ const{closedAt,joinedTables,...rest}=t,joined=joinedOf(t).filter(isFree);
+ if(await put('orders',{...rest,paid:'Pending',method:'',...(joined.length?{joinedTables:joined}:{})}))say(`${billName(t)} is open and unpaid again.`)
+});
+async function tableAction(act,n,b,sure){
+ const seat=b.dataset.seat||'';
+ if(act==='tableNew'||act==='tableAdd'){
+  const locked=act==='tableAdd',same=h=>h.table===n&&h.seatLocked===locked&&(!locked||h.seat===seat);
+  if(same({table,seat:tseat,seatLocked}))return show('new');
+  const i=held.findIndex(same);
+  if(i>=0)return startWith(held.splice(i,1)[0]);
+  if(!locked&&autoSeat(1,takenAt(n),n)===null)return say(`Table ${n} has no free seat.`);
+  return startWith({...BLANK(),table:n,seat:locked?seat:'',seatLocked:locked,persons:locked?openBill(n,seat)?.persons||'1':'1'})
+ }
+ if(act==='tableJoinAdd'||act==='tableUnjoin'){
+  const bill=openBill(n,seat),m=+b.dataset.join,joined=joinedOf(bill);
+  if(!bill)return;
+  if(act==='tableJoinAdd'&&(!canCombine(n)||!canCombine(m)||!isFree(m)))return say(`Table ${m} cannot be joined now.`);
+  return put('orders',{...bill,joinedTables:act==='tableUnjoin'?joined.filter(x=>x!==m):[...joined,m]})
+ }
+ const t=openBill(n,seat);if(!t)return;
+ if(act==='tableSplit')return openSplit(t);
+ if(act==='tableMove')return openMove(t);
+ if((act==='payCash'||act==='payUPI')&&hasUnpriced(t))return say(PRICE_FIRST);
+ if(!sure())return;
+ if(act==='payCash'||act==='payUPI'){const method=act==='payCash'?'Cash':'UPI';if(await put('orders',{...t,paid:'Paid',method,status:'Delivered',closedAt:Date.now()}))say(`${where(n,seat)}: ${rs(t.total)} paid by ${method}.`)}
+ if(act==='tableClear')await put('orders',{...t,status:'Cancelled',closedAt:Date.now()});
+ if(act==='tableLess'){
+  const batch=+b.dataset.b,copy=structuredClone(t),items=batch<0?copy.items:copy.extras[batch].items,i=+b.dataset.i;
+  if(!items[i])return;
+  if(--items[i].q<1)items.splice(i,1);
+  copy.total=sumItems(allItems(copy));
+  if(!allItems(copy).length){copy.status='Cancelled';copy.closedAt=Date.now()}
+  await put('orders',copy)
+ }
+}
+
+// ---- split bill by item
+const dialogFor=id=>{const d=document.createElement('dialog');d.id=id;document.body.append(d);d.addEventListener('click',e=>e.stopPropagation());return d};
+const splitBox=dialogFor('split'),moveBox=dialogFor('move');
+// One row for every single plate or drink.
+const units=t=>[t.items,...(t.extras||[]).map(x=>x.items)].flatMap((list,b)=>list.flatMap((i,k)=>Array.from({length:i.q},(_,u)=>({key:`${b}:${k}:${u}`,b,k,item:i}))));
+function openSplit(t){
+ const rows=units(t),ticked=new Set();
+ splitBox.innerHTML=`<h2>Split Bill</h2><small>${billName(t)}</small>${rows.map(r=>`<label><input type="checkbox" value="${r.key}" ${needsPrice(r.item)?'disabled':''}><span>${esc(r.item.n)}</span><b>${amount({...r.item,q:1})}</b></label>`).join('')}
+ <button type="button" class="wide" data-do="print"></button><div class="row"><button type="button" class="go wide" data-do="Cash">Mark Split Paid (Cash)</button><button type="button" class="go wide" data-do="UPI">Mark Split Paid (UPI)</button></div><button type="button" class="wide" data-do="close">Close</button>`;
+ const picked=()=>rows.filter(r=>ticked.has(r.key));
+ const refresh=()=>{
+  const sum=picked().reduce((s,r)=>s+r.item.p,0);
+  splitBox.querySelector('[data-do=print]').textContent=`Print Split Bill (${rs(sum)})`;
+  for(const b of splitBox.querySelectorAll('[data-do]'))if(b.dataset.do!=='close')b.disabled=!ticked.size
+ };
+ splitBox.onchange=e=>{e.stopPropagation();e.target.checked?ticked.add(e.target.value):ticked.delete(e.target.value);refresh()};
+ let busy=false;
+ splitBox.onclick=async e=>{
+  e.stopPropagation();
+  const what=e.target.closest('button')?.dataset.do;
+  if(!what||busy)return;
+  if(what==='close')return splitBox.close();
+  // The bill may have changed on the other phone while this list was open.
+  const now=orders.find(o=>o.id===t.id);
+  if(!now||now.closedAt||JSON.stringify(units(now))!==JSON.stringify(rows)){splitBox.close();return say('This bill changed. Open Split Bill again.')}
+  busy=true;
+  try{
+   const chosen=picked(),sig=chosen.map(r=>r.key+':'+r.item.n+':'+r.item.p).join('|');
+   // The same items keep the same invoice number from the printed bill to the payment.
+   const id=now.splitDraft?.sig===sig?now.splitDraft.id:crypto.randomUUID();
+   const items=merged(chosen.map(r=>({...r.item,q:1}))),total=sumItems(items);
+   const part={id,orderType:'dine-in',splitOf:now.id,tableNumber:now.tableNumber,seat:now.seat||'',persons:now.persons||'',...(joinedOf(now).length?{joinedTables:joinedOf(now)}:{}),ts:now.ts,items,extras:[],total,kitchen:'Served',paid:'Pending',method:'',status:'Delivered',phone:'',name:'',addr:'',keys:[]};
+   await cloud?.reserve(id);
+   if(what==='print'){
+    await put('orders',{...now,splitDraft:{id,sig}});
+    return await print(receipt('printBill',part))
+   }
+   const{splitDraft,...left}=structuredClone(now),lists=[left.items,...(left.extras||[]).map(x=>x.items)];
+   for(const r of chosen)lists[r.b][r.k].q--;
+   left.items=left.items.filter(i=>i.q>0);
+   for(const x of left.extras||[])x.items=x.items.filter(i=>i.q>0);
+   left.total=sumItems(allItems(left));
+   const paid={paid:'Paid',method:what,closedAt:Date.now()};
+   // Everything ticked: the whole bill is settled.
+   const ok=!allItems(left).length?await put('orders',{...now,...paid,status:'Delivered'}):await put('orders',{...part,...paid})&&await put('orders',left);
+   if(ok){splitBox.close();say(`${billName(now)}: ${rs(total)} paid by ${what}.`)}
+  }finally{busy=false}
+ };
+ refresh();splitBox.showModal()
+}
+
+// ---- move an open bill to a free table
+function openMove(t){
+ const free=TABLES.filter(n=>n!==t.tableNumber&&isFree(n)),persons=Number(t.persons)||1;
+ const plan=n=>{const joins=suggestJoins(n,persons,free);return{joins,fits:capacity(n,joins)>=persons}};
+ moveBox.innerHTML=`<h2>Move Table</h2><small>Move ${billName(t)} (${rs(t.total)}) to:</small>${free.map(n=>{const p=plan(n);return `<button type="button" class="wide" data-to="${n}" ${p.fits?'':'disabled'}>Table ${n}${p.joins.length?' + '+p.joins.join(' + '):''}${p.fits?'':' (too small)'}</button>`}).join('')||'<p>No free table.</p>'}<button type="button" class="wide" data-to="">Cancel</button>`;
+ moveBox.onclick=async e=>{
+  e.stopPropagation();
+  const b=e.target.closest('button');if(!b)return;
+  moveBox.close();
+  const n=+b.dataset.to,now=orders.find(o=>o.id===t.id);
+  if(!n||!now||now.closedAt)return;
+  if(!isFree(n))return say(`Table ${n} is no longer free.`);
+  const{joinedTables,...rest}=now,{joins}=plan(n),seat=[...now.seat||''].every(x=>seatsAt(n).includes(x))?now.seat||'':'';
+  if(await put('orders',{...rest,tableNumber:n,seat:joins.length?'':seat,...(joins.length?{joinedTables:joins}:{})})){
+   for(const p of orders.filter(o=>o.splitOf===now.id))await put('orders',{...p,tableNumber:n});
+   say(`Moved to Table ${n}.`)
+  }
+ };
+ moveBox.showModal()
+}
+
+// ---- printing
+const orderNo=o=>String(o.id).replace(/[^a-z0-9]/gi,'').slice(-5).toUpperCase();
+const btOn=()=>{try{return localStorage.getItem('btprint')!=='off'}catch{return true}};
+// One line per dish and price on the bill, however many times it was ordered.
+const merged=items=>[...items.reduce((m,i)=>{const k=i.n+'|'+i.p+'|'+!i.nokot;m.set(k,{...i,q:(m.get(k)?.q||0)+i.q});return m},new Map()).values()];
+function receipt(act,o,batch){
+ const dine=o.orderType==='dine-in';
+ // Older table orders have no persons value, so the line is left off the print.
+ const persons=dine&&[...PERSONS,'4+'].includes(o.persons)?o.persons:'';
+ if(act==='printBill'){const paid=o.paid==='Paid';return bill({id:o.id,time:o.closedAt||o.ts,total:o.total,method:paid?o.method:'Credit',status:paid?'Paid':'Unpaid',items:merged(allItems(o)),customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery'})}
+ const extra=act==='printExtra'?(dine?o.extras?.[batch]:batch<0?o.extras?.[-batch-1]:o.added?.[batch]):null;
+ if(act==='printExtra'&&!extra)return'';
+ return kot({id:o.id,extra:!!extra,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons,time:extra?extra.ts:o.ts,note:extra?extra.cook:[o.cook,...(dine?[]:(o.extras||[]).map(x=>x.cook))].filter(Boolean).join('; '),items:extra?extra.items:dine?o.items:merged(allItems(o))})
+}
+async function systemPrint(text){
+ text=plain(text);
+ if(native)return native.printText({text,name:'Green Chillies'});
+ $('printArea').textContent=text;window.print()
+}
+const savedPrinter=()=>{try{return JSON.parse(localStorage.getItem('printer'))}catch{return null}};
+function showPrinters(devices){
+ const saved=savedPrinter(),all=saved&&!devices.some(d=>d.address===saved.address)?[saved,...devices]:devices;
+ $('printer').innerHTML='<option value="">None (use RawBT)</option>'+all.map(d=>`<option value="${esc(d.address)}"${d.address===saved?.address?' selected':''}>${esc(d.name||d.address)}</option>`).join('');
+}
+if(window.Capacitor?.isNativePlatform?.()){
+ const plugin=window.Capacitor.Plugins.CounterNative;
+ $('direct').hidden=false;showPrinters([]);
+ $('pairBt').onclick=()=>plugin.bluetoothSettings();
+ $('findBt').onclick=async()=>{try{showPrinters((await plugin.printers()).devices);say('Choose your printer from the list.')}catch(e){say(e.message)}};
+ $('printer').onchange=()=>{const o=$('printer').selectedOptions[0];try{localStorage.setItem('printer',JSON.stringify(o.value?{address:o.value,name:o.textContent}:null))}catch{}};
+ $('testBt').onclick=async()=>{
+  const p=savedPrinter();if(!p)return say('Choose a printer first.');
+  try{await plugin.printDirect({address:p.address,data:base64('GREEN CHILLIES - TEST\n'+'1234567890'.repeat(4)+'12345678\n\n\n\n\n')});say('Test sent to the printer.')}catch(e){say(e.message)}
+ };
+}
+async function print(text){
+ if(!text)return say('Nothing on this order is marked to print on the KOT.');
+ if(!text)return;
+ try{
+  if(!btOn())return await systemPrint(text);
+  const printer=savedPrinter();
+  if(native&&printer){
+   try{await native.printDirect({address:printer.address,data:base64(text)})}
+   catch(e){say(`${e.message}. The Android print screen is shown instead.`);await systemPrint(text)}
+  }else if(native){
+   try{await native.rawbt({data:base64(text)})}
+   catch{say('RawBT could not be opened, so the Android print screen is shown. Install RawBT for one-tap printing.');await systemPrint(text)}
+  }else if(/Android/i.test(navigator.userAgent))location.href='rawbt:base64,'+base64(text);
+  else await systemPrint(text)
+ }catch{say('Could not print. Check the printer and try again.')}
+}
+
+// ---- order form: new orders, edits and held drafts// ---- order form: new orders, edits and held drafts
+let addOnly=false;
+const closedOrder=o=>['Delivered','Cancelled'].includes(statusOf(o));
+const late=o=>{let m=5;try{m=+(localStorage.getItem('editLimit')??5)}catch{}return Date.now()-o.ts>m*60000};
+// Cash or UPI. An older order may carry another method, which then has neither box selected.
+let formMethod='Cash';
+const getMethod=()=>document.querySelector('#method input:checked')?.value||formMethod;
+const setMethod=v=>{formMethod=v;for(const i of document.querySelectorAll('#method input'))i.checked=i.value===v};
+$('method').addEventListener('change',e=>setMethod(e.target.value));
+const snapshot=()=>({addOnly,editId,table,seat:tseat,seatLocked,seatPicked,persons:tpersons,joins:tjoins,joinsTouched,editSeen,cart,auto,phone:$('phone').value,name:$('name').value,addr:$('addr').value,cook:$('cook').value,method:getMethod()});
+const BLANK=()=>({addOnly:false,editId:null,table:null,seat:'',seatLocked:false,seatPicked:false,persons:'1',joins:[],joinsTouched:false,editSeen:'',cart:{},auto:{name:'',addr:''},phone:'',name:'',addr:'',cook:'',method:'Cash'});
+const hasDraft=()=>!!(editId||table||Object.keys(cart).length||$('phone').value||$('name').value||$('addr').value);
+function load(s){
+ ({editId,table,cart,auto,seatLocked,seatPicked}=s);addOnly=!!s.addOnly;opened.pick.clear();searched.pick=false;$('find').value='';tseat=s.seat;tpersons=s.persons;tjoins=s.joins||[];joinsTouched=!!s.joinsTouched;editSeen=s.editSeen||'';
+ for(const k of ['phone','name','addr'])$(k).value=s[k];$('cook').value=s.cook||'';
+ setMethod(s.method);
+ $('suggest').innerHTML='';
+ for(const k of ['phone','name','addr']){$(k).disabled=!!editId;const b=$(k).nextElementSibling;b.hidden=!editId;b.textContent='Edit'}
+ for(const i of document.querySelectorAll('#method input'))i.disabled=!!editId;
+ $('recent').hidden=!native||!!editId||!!table;
+ $('tableFields').hidden=!table;refreshSeat();drawOosEdit();$('tSeat').disabled=seatLocked;$('tPersons').value=tpersons;$('tPersonsBox').hidden=seatLocked;
+ for(const k of ['phone','name','addr','method'])$(k).hidden=!!table;
+ $('orderTitle').textContent=table?`${seatLocked?where(table,tseat):'Table '+table}: add dishes`:addOnly?'Additional dishes (original dishes are locked)':editId?'Edit order: add or remove dishes':'Order';$('place').textContent=table?`Add to Table ${table}`:editId?'Save changes':'Place order';$('cancelEdit').hidden=!editId&&!table;
+ const last=held.at(-1);
+ $('resume').hidden=!last;
+ if(last)$('resume').textContent=last.table?`Resume ${last.seatLocked?where(last.table,last.seat):'Table '+last.table}`:`Resume held ${last.editId?'edit':'order'}${last.phone?' for '+last.phone:''}`;
+ drawCart()
+}
+function startWith(next){if(hasDraft())held.push(snapshot());load(next);say();show('new');scrollTo(0,0)}
+const finish=()=>load(held.pop()||BLANK());
+$('resume').onclick=()=>{const s=held.pop();if(hasDraft())held.unshift(snapshot());load(s)};
+$('cancelEdit').onclick=()=>{const to=table?'dine':'orders';finish();show(to)};
+function editOrder(o){
+ if(closedOrder(o))return say(`This order is ${statusOf(o)} and is locked.`);
+ if(editId===o.id)return show('new');
+ const i=held.findIndex(h=>h.editId===o.id);
+ if(i>=0)return startWith(held.splice(i,1)[0]);
+ startWith({editSeen:JSON.stringify(allItems(o)),cook:late(o)?'':o.cook||'',addOnly:late(o),editId:o.id,cart:Object.fromEntries((late(o)?[]:allItems(o)).map(x=>[crypto.randomUUID(),{n:x.n,p:x.p,q:x.q,...(x.nokot?{nokot:true}:{}),...(x.custom?{custom:true}:{})}])),auto:{name:'',addr:''},phone:tenDigits(o.phone),name:o.name,addr:o.addr,method:o.method})
+}
+$('place').onclick=async()=>{
+ const cook=$('cook').value.trim();
+ const phone=$('phone').value,name=$('name').value.trim(),addr=$('addr').value.trim(),items=Object.values(cart);
+ if(table){
+  if(!items.length)return say('Add at least one dish.');
+  if(!seatLocked){
+   // A customer order may have taken these seats while this one was being entered.
+   if(!takenAt(table).length&&Number(tpersons)>capacity(table,tseat===''?tjoins:[]))return say('Combine more tables for this many persons.');
+   const taken=takenAt(table),clash=taken==='WHOLE'||(tseat?[...tseat].some(x=>taken.includes(x)):taken.length>0);
+   if(clash){seatPicked=false;refreshSeat();return say(autoSeat(tpersons,taken,table)===null?`Table ${table} has no free seat now.`:'Those seats were just taken. Check the seat and tap again.')}
+  }
+  $('place').disabled=true;
+  if(await addToTable(table,tseat,items,{persons:tpersons,cook,joined:!seatLocked&&tseat===''?tjoins.filter(isFree):[]})){finish();show('dine')}
+  return $('place').disabled=false
+ }
+ const old=orders.find(o=>o.id===editId);
+ if(editId&&!old)return say('That order was deleted. Tap Cancel edit.');
+ if(old&&!addOnly&&editSeen&&JSON.stringify(allItems(old))!==editSeen)return say('This order changed on the other phone. Tap Cancel edit, then open it again.');
+ if(!editId&&!/^\d{10}$/.test(phone))return say('The phone number must be exactly 10 digits.');
+ if(!editId&&!addr)return say('Add a delivery location.');
+ if(editId&&['phone','name','addr'].some(k=>!$(k).disabled))return say('Tap Confirm on the customer field first.');
+ if(!items.length&&!(old&&addOnly&&cook))return say('Add at least one dish.');
+ $('place').disabled=true;
+ if(old&&closedOrder(old))return say('This order is locked.');
+ if(old&&!addOnly&&late(old))return say('The edit time is over. Tap Cancel edit, then open the order again to add dishes.');
+ const order=!old?{id:crypto.randomUUID(),orderType:'online',status:'New Order',ts:Date.now(),phone,name,addr,items,cook,total:cartTotal(),method:getMethod(),paid:'Pending'}
+  :addOnly?{...old,phone,name,addr,extras:[...(old.extras||[]),{ts:Date.now(),items,cook}],total:old.total+cartTotal()}
+  :{...old,phone,name,addr,items,cook,extras:[],added:[],total:cartTotal()};
+ const more=addOnly&&items.length>0;
+ if(old&&addOnly&&!items.length)Object.assign(order,{extras:old.extras||[],cook:[old.cook,cook].filter(Boolean).join('; '),total:old.total});
+ if(await put('orders',order)){finish();show('orders');if(more&&localStorage.getItem('autoKot')==='on'){await cloud?.reserve(order.id);print(receipt('printExtra',order,-order.extras.length))}}
+ $('place').disabled=false
+};
+
+function resetDish(){editing=null;$('dish').value=$('price').value=$('newCat').value='';drawCats('');$('formTitle').textContent='Add a dish'}
+function show(t){if(t==='orders'&&$('orders').hidden){filter='New Order';draw()}document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));drawBar()}
+
+// ---- cancel edit?
+const openLocks=()=>[...document.querySelectorAll('#settings .lock input:not(:disabled)')];
+const isEditing=()=>!!editId||!!table||openLocks().length>0;
+const asker=document.createElement('dialog');asker.id='discard';
+asker.innerHTML='<h2>Cancel Edit?</h2><p>Your unsaved changes will be discarded.</p><div class="row"><button type="button" data-yes>Yes, Cancel Edit</button><button type="button" class="go">Keep Editing</button></div>';
+document.body.append(asker);
+let onYes=null,bypass=false;
+const ask=run=>{onYes=run;asker.showModal()};
+asker.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;asker.close();if('yes'in b.dataset)onYes()};
+function discard(){if(editId||table)finish();for(const i of openLocks())[...i.parentElement.querySelectorAll('button')].at(-1).click()}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('nav button[data-tab],#cancelEdit,.acc>summary');
+ if(!b||bypass||!isEditing()||(b.dataset.tab&&!$(b.dataset.tab).hidden)||(b.tagName==='SUMMARY'&&!openLocks().length))return;
+ e.preventDefault();e.stopPropagation();
+ ask(()=>{if(b.id!=='cancelEdit')discard();bypass=true;b.click();bypass=false});
+},true);
+window.editGuard=()=>{
+ if(asker.open){asker.close();return true}
+ if(!isEditing())return false;
+ ask(()=>{const order=editId||table,to=table?'dine':'orders';discard();if(order)show(to)});
+ return true;
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-kb]');if(!b)return;
+ const t=orders.find(o=>o.id===b.dataset.id);if(!t)return;
+ const extras=t.extras.map((x,i)=>i===+b.dataset.kb?{...x,kitchen:(x.kitchen||t.kitchen)==='Served'?'Preparing':'Served'}:x);
+ put('orders',{...t,extras});
+});
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab)return show(b.dataset.tab);
+ if(b.dataset.filter!==undefined){filter=b.dataset.filter;return draw()}
+ const {act,id}=b.dataset,m=menu.find(x=>x.id===id),o=orders.find(x=>x.id===id);
+ // Deleting takes a second tap on the same button.
+ const sure=(ask='Sure?')=>{if(b.dataset.sure)return true;b.dataset.sure=1;const was=b.innerHTML;b.textContent=ask;b.classList.remove('ic');b.classList.add('danger');setTimeout(()=>{delete b.dataset.sure;b.innerHTML=was;b.classList.remove('danger');if(was.startsWith('<svg'))b.classList.add('ic')},3000);return false};
+ if(act?.startsWith('cat'))return categoryAction(act,id,sure);
+ if(act?.startsWith('table')||act?.startsWith('pay'))return tableAction(act,+id,b,sure);
+ if(act==='setPrice'&&o)return setPrice(o,b);
+ if(act==='printBill'&&o&&hasUnpriced(o))return say(PRICE_FIRST);
+ if(act?.startsWith('print')&&o){
+  await cloud?.reserve(o.id);
+  return print(receipt(act,orders.find(x=>x.id===o.id)||o,+b.dataset.b))
+ }
+ if(act==='add'&&m)addDish(m);
+ if(act==='more'){cart[id].q++;drawCart()}
+ if(act==='less'){if(--cart[id].q<1)delete cart[id];drawCart()}
+ if(act==='pickPhone')usePhone(id);
+ if(act==='toggle'){if(!m.on&&!(m.p>0))say('Set a price with Edit before marking this in stock.');else put('menu',{...m,on:!m.on})}
+ if(act==='edit'){editing=m;$('dish').value=m.n;$('price').value=m.p||'';drawCats(cat(m));$('newCat').value='';$('formTitle').textContent='Edit dish';scrollTo(0,0);$('dish').focus()}
+ if(act==='del'&&sure())remove('menu',id);
+ if(act==='editOrder'&&o)editOrder(o);
+ if(act==='delOrder'&&sure()&&await remove('orders',id)){held=held.filter(h=>h.editId!==id);if(editId===id)finish();else load(snapshot())}
+});
+$('cat').onchange=()=>{$('newCat').hidden=$('cat').value!=='+';if($('cat').value==='+')$('newCat').focus()};
+$('save').onclick=async()=>{
+ const n=$('dish').value.trim(),p=+$('price').value;
+ let c=$('cat').value==='+'?$('newCat').value.trim():$('cat').value;
+ if(!n||!(p>0))return say('Enter a dish name and a price above zero.');
+ if(!c)return say('Choose a category or name a new one.');
+ c=categories().find(x=>x.toLowerCase()===c.toLowerCase())||c;
+ const old=editing;
+ // A new or moved dish goes to the end of its category.
+ let o=old&&cat(old)===c?old.o:undefined;
+ if(o===undefined){const all=inOrder(),last=all.filter(m=>cat(m)===c).at(-1);if(last){const next=all[all.indexOf(last)+1];o=next?.o!==undefined?(last.o+next.o)/2:(last.o||0)+1000}else o=Math.max(0,...all.map(m=>m.o||0))+1000}
+ $('save').disabled=true;
+ if(await put('menu',{id:old?.id||crypto.randomUUID(),n,p,c,o,on:old?(old.p>0?old.on:true):true,coff:catOff(c)}))resetDish();
+ $('save').disabled=false
+};
+$('clear').onclick=resetDish;
+// Green Chillies menu card, in the order printed: page 1, page 2, page 3.
+const MENU_VERSION='gc-1';
+const priced=(names,p)=>names.split(',').map(n=>n+'='+p).join(',');
+const SOUP='Sweet Corn=70,Clear Soup=70,Hot n Sour=70,Manchow=80';
+const VEG='Veg=90,Paneer=120,Gobi=100,Potato=100,Mushroom=100,Singapore=130,Hong Kong=140,Schezwan=110,Schezwan Paneer=140,Schezwan Mushroom=120,Schezwan Gobi=120,Mixed=140,Special=130,Special Mushroom=140,Special Paneer=140,Special Gobi=140';
+const NONVEG='Chicken=120,Beef=130,Egg=100,Egg Schezwan=120,Fish=160,Prawn=160,Special=150,Schezwan=140,Singapore=150,Hong Kong=160,Mixed=150,Fried Chicken=140';
+const FILLINGS='Paneer,Gobi,Potato,Mushroom,Chicken,Chicken Nuggets,Chilly Chicken,Pepper Chicken,Garlic Chicken';
+const STYLES='Chilly,Garlic,Ginger,Pepper,Manchurian';
+const FLAVOURS='Blueberry,Blackcurrant,Butterscotch,Banana,Chikku,Chocolate,Litchi,Muskmelon,Pineapple';
+const CARD=[
+['Veg Soup',SOUP+',Mushroom=70,Veg=70,Tomato=70'],
+['Non-Veg Soup','Sweet Corn=80,Clear Soup=80,Hot n Sour=80,Manchow=90,Chicken=80'],
+['Veg Fried Rice',VEG],
+['Veg Noodles',VEG],
+['Rice','Ghee Rice=100,Dal Rice=100,Dal Tadka Rice=110,Steam Rice=50,Jeera Rice=100,Curd Rice=60'],
+['Non-Veg Fried Rice',NONVEG],
+['Non-Veg Noodles',NONVEG],
+['Biriyani','Malabar Chicken=140,Beef=140,Egg=100,Paneer=140,Mushroom=120'],
+['Maggi','Veg=50,Egg=60,Chicken=70'],
+['Wraps',priced(FILLINGS,80)],
+['Rolls',priced(FILLINGS,90)],
+['Shawarma','Shawarma Roll=90,Shawarma Plate=120,Special Plate=150,Special Roll=120,Paneer Shawarma=90,Mushroom Shawarma=90'],
+['Starters','Fried Chicken (1 pc)=90,Chicken Strips=120,Chicken Nuggets=80,Peri Peri Fries=70,French Fries=60,Masala Fries=70,Potato Wedges=70,Smiley=60,Chicken Popcorn=80'],
+['Sandwiches','Veg=80,Paneer=90,Mushroom=90,Corn=90,Egg=90,Chicken=100,Chilly Chicken=120'],
+['Burgers','Veg=80,Paneer=90,Fried Chicken=90'],
+['Pasta','Veg=110,Paneer=130,Mushroom=130,Chicken=140,Corn=120,Pumpkin=130'],
+['Mushroom',priced(STYLES,100)+',Mushroom 65=120'],
+['Paneer',priced(STYLES,120)+',Paneer 65=140'],
+['Gobi',priced(STYLES,100)+',Gobi 65=110'],
+['Potato',priced(STYLES,100)+',Potato 65=110'],
+['Beef','Garlic Beef=160,Ginger Beef=160,Pepper Beef=160,Beef Manchurian=160'],
+['Chicken','Chilly Chicken=180,Garlic Chicken=180,Ginger Chicken=180,Pepper Chicken=180,Chicken Manchurian=180,Chicken 65=180,Chicken Lollipop=180,Lollipop Manchurian=190,Dilkey Chicken=180,Dragon Chicken=180'],
+['Indian Gravy','Dal Fry=80,Green Peas Masala=100,Gobi Masala=120,Paneer Butter Masala=160,Mushroom Masala=140,Aloo Gobi Masala=140,Mix Veg Masala=160,Kadai Paneer=160,Kadai Mushroom=140,Chicken Masala=180,Butter Chicken Masala=180,Kadai Chicken=180,Hyderabadi Chicken=180,Chettinad Chicken=180'],
+['Egg','Egg Masala=100,Egg Keema Masala=100,Bread Omelette=25,Egg Omelette=30,Half Boil=15,Full Boil=15,Boiled Egg=15,Egg Burji=40,Chicken Paneer Burji=80'],
+['Salads','Veg Salad=80,Chicken Salad=90,Fruit Salad=60'],
+['Breads','Kuboos=8,Chapathi=20,Butter Chapathi=25,Rumali=30,Chilly Parotta=100,Chicken Chilly Parotta=110'],
+['Tandoori','Quarter=120,Half=230,Full=450'],
+['Al Faham','Quarter=140,Half=270,Full=530'],
+['Fresh Juice','Apple=50,Banana=50,Chikku=50,Carrot=50,Grape=50,Lemon=20,Mosambi=50,Muskmelon=40,Orange=50,Papaya=40,Pineapple=50,Pomegranate=50,Watermelon=40,Mint Lime=30,Pineapple Lime=30,Grape Lime=30,Rose Milk=50,Lassi=40,Flavour Lassi=60'],
+['Mocktails','Mint Lime Mojito=50,Blue Crush=50,Green Apple Crush=50,Any Flavour=50'],
+['Shakes','Apple=70,'+priced(FLAVOURS,60)+',Papaya=50,Strawberry=60,Vanilla=60,Green Apple=60,Mango=60,Oreo=80,KitKat=80,Snickers=80,Dairy Milk=80'],
+['Ice Cream',priced('Apple,'+FLAVOURS+',Papaya,Strawberry,Vanilla,Green Apple,Mango',80)+',Oreo=100,KitKat=100,Snickers=100,Dairy Milk=100'],
+['Cold Beverages','Cold Boost=60,Cold Horlicks=60,Cold Coffee=60'],
+['Cold Beverages with Ice Cream','Cold Boost=80,Cold Horlicks=80,Cold Coffee=80'],
+// The card prints no prices for these, so they stay unavailable until a price is entered.
+['Extra Charge','Mayonnaise=0,Cheese=0,Veg Patty=0,Paneer Patty=0']];
+function cardDishes(){
+ let o=0;
+ return CARD.flatMap(([c,list])=>list.split(',').map(item=>{const [n,p]=item.split('=');return{id:'gc-'+(c+' '+n).toLowerCase().replace(/[^a-z0-9]+/g,'-'),n,p:+p,c,on:+p>0,o:(o+=1000)}}))
+}
+// The printed card is only used to fill an empty app. An existing menu is never replaced.
+function loadCard(){
+ try{
+  if(localStorage.getItem('menuVersion')===MENU_VERSION)return;
+  if(!local.get('menu').length){localStorage.setItem('menu',JSON.stringify(cardDishes()));localStorage.setItem('menuSeeded','1')}
+  localStorage.setItem('menuVersion',MENU_VERSION);
+ }catch{say('Could not load the menu. The storage may be full.')}
+}
+
+// ---- export and import
+const native=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins.CounterNative:null;
+$('export').onclick=async()=>{
+ const data=JSON.stringify({app:'order-counter',version:1,menuVersion:MENU_VERSION,menu:menu.map(({img,...m})=>m),orders}),name=`order-counter-${dayOf(Date.now())}.json`;
+ try{
+  if(native)await native.saveFile({name,data});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  try{localStorage.setItem('lastExport',Date.now())}catch{}badges();
+  say(`Exported ${orders.length} orders and ${menu.length} dishes.`)
+ }catch(e){if(!/cancelled/.test(e?.message))say('Could not export. Try again.')}
+};
+let incoming=null;
+const text=v=>String(v??''), num=v=>Number.isFinite(+v)?+v:0;
+const cleanItems=a=>(a||[]).map(i=>({n:text(i.n),p:num(i.p),q:num(i.q),...(i.nokot?{nokot:true}:{}),...(i.custom?{custom:true}:{})}));
+$('importData').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];$('file').value='';if(!f)return;
+ try{
+  const d=JSON.parse(await f.text());
+  if(d.app!=='order-counter')throw 0;
+  incoming={
+   menu:(d.menuVersion===MENU_VERSION?d.menu:[]).filter(m=>m.id&&m.n).map(m=>({id:text(m.id),n:text(m.n),p:num(m.p),c:text(m.c),on:m.on!==false,o:num(m.o),coff:!!m.coff})),
+   orders:d.orders.filter(o=>o.id&&Array.isArray(o.items)).map(o=>({id:text(o.id),phone:text(o.phone),name:text(o.name),addr:text(o.addr),items:cleanItems(o.items),total:num(o.total),method:text(o.method),paid:o.paid==='Paid'?'Paid':'Pending',status:text(o.status),ts:num(o.ts),online:!!o.online,note:text(o.note),cook:text(o.cook),...(o.upiRef?{upiRef:text(o.upiRef)}:{}),...(o.upiKey?{upiKey:text(o.upiKey),upiVerified:!!o.upiVerified}:{}),...(o.upiDup?{upiDup:true}:{}),added:(o.added||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),...(o.orderType==='dine-in'?{orderType:'dine-in',tableNumber:num(o.tableNumber),seat:text(o.seat),persons:text(o.persons),kitchen:text(o.kitchen),...(joinedOf(o).length?{joinedTables:joinedOf(o)}:{}),extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})})),keys:(o.keys||[]).map(text),...(o.splitOf?{splitOf:text(o.splitOf)}:{}),...(o.closedAt?{closedAt:num(o.closedAt)}:{})}:{orderType:'online',extras:(o.extras||[]).map(x=>({ts:num(x.ts),items:cleanItems(x.items),...(x.kitchen?{kitchen:x.kitchen==='Served'?'Served':'Preparing'}:{})}))})}))};
+  $('confirmText').textContent=`Import ${incoming.orders.length} orders and ${incoming.menu.length} dishes? Matching records are replaced by the ones in the file.`+(d.menuVersion===MENU_VERSION?'':' The older menu in this file is skipped.');
+  $('confirm').hidden=false;say()
+ }catch{say('That file is not an Order Counter export.')}
+};
+$('confirmNo').onclick=()=>{incoming=null;$('confirm').hidden=true};
+$('confirmYes').onclick=async()=>{
+ $('confirmYes').disabled=true;let ok=true;
+ for(const col of ['menu','orders']){for(const r of incoming[col]){if(!(ok=await put(col,r)))break}if(!ok)break}
+ $('confirmYes').disabled=false;
+ if(ok){$('confirm').hidden=true;say('Import finished.')}
+};
+
+// ---- incoming calls (Android app only)
+let callNumber='';
+const callerOn=()=>{try{return localStorage.getItem('callerid')==='on'}catch{return false}};
+function setCaller(on,note){
+ try{localStorage.setItem('callerid',on?'on':'off')}catch{}
+ $('caller').checked=on;$('callerNote').textContent=note;
+ if(!on)$('call').hidden=true
+}
+function offer(raw){
+ const p=tenDigits(raw);
+ if(!callerOn()||p.length!==10)return;
+ callNumber=p;
+ const o=customer(p);
+ $('callUse').textContent=`Create Order with ${p}${o?.name?' ('+o.name+')':''}`;
+ $('call').hidden=false
+}
+function newOrderFor(p){
+ if(!editId&&!table&&$('phone').value===p)return show('new');
+ // Anything already typed is held, never overwritten.
+ if(!hasDraft()){usePhone(p);return show('new')}
+ startWith(BLANK());usePhone(p)
+}
+$('callUse').onclick=()=>{$('call').hidden=true;newOrderFor(callNumber)};
+$('callX').onclick=()=>$('call').hidden=true;
+const latest=async()=>(await native.latestCall()).number;
+const granted=async()=>(await native.checkPermissions()).calls==='granted';
+const DENIED='Permission was not given, so caller autofill is off. You can allow Phone and Call logs in the app settings.';
+const ONTEXT='On. Keep the app open in the background to see calls as they arrive.';
+async function enable(ask){
+ try{
+  let ok=await granted();
+  if(!ok&&ask)ok=(await native.requestPermissions({permissions:['calls']})).calls==='granted';
+  if(!ok){setCaller(false,DENIED);$('appSettings').hidden=false;return}
+  await native.start();setCaller(true,ONTEXT);$('appSettings').hidden=true
+ }catch{setCaller(false,'Caller autofill could not start on this phone.')}
+}
+$('caller').onchange=async()=>{
+ if($('caller').checked)return enable(true);
+ setCaller(false,'Off.');
+ try{await native.stop()}catch{}
+};
+$('appSettings').onclick=()=>native.openSettings();
+$('recent').onclick=async()=>{
+ if(!callerOn())return say('Turn on Caller autofill in Settings to use recent calls.');
+ try{
+  if(!await granted()){setCaller(false,DENIED);$('appSettings').hidden=false;return say(DENIED)}
+  const p=tenDigits(await latest()||'');
+  if(p.length!==10)return say('No 10-digit number in your latest call.');
+  say();
+  // Tapping this button is a request to fill the current order, unless it already has another number.
+  if($('phone').value&&$('phone').value!==p){offer(p);return}
+  usePhone(p)
+ }catch{say('Could not read the call log.')}
+};
+if(native){
+ $('recent').hidden=false;
+ native.addListener('call',async c=>{
+  if(c.number)return offer(c.number);
+  if(c.state==='ended')setTimeout(async()=>{try{offer(await latest())}catch{}},1500)
+ });
+ if(callerOn())enable(false);else setCaller(false,'Off. Turning it on asks for permission to read phone state and call logs.')
+}else{$('caller').disabled=true;$('callerNote').textContent='Works only in the installed Android app.'}
+
+$('tPersons').innerHTML=opts(PERSONS,'1');
+$('tPersons').onchange=()=>{tpersons=$('tPersons').value;seatPicked=false;joinsTouched=false;refreshSeat()};
+$('tSeat').onchange=()=>{tseat=$('tSeat').value;seatPicked=true;drawJoins()};
+$('bt').checked=btOn();
+$('bt').onchange=()=>{try{localStorage.setItem('btprint',$('bt').checked?'on':'off')}catch{}};
+
+// ---- saved on this phone
+const savedLimit=()=>{try{return localStorage.getItem('editLimit')??'5'}catch{return'5'}};
+$('editLimit').value=savedLimit();
+{const row=$('editLimit').parentElement;
+ row.querySelector('[data-edit]').onclick=()=>{lock('editLimit',false);$('editLimit').focus()};
+ row.querySelector('[data-no]').onclick=()=>{$('editLimit').value=savedLimit();lock('editLimit',true)};
+ row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('editLimit',$('editLimit').value.trim()||'5')}catch{return say('Could not save the time limit.')}$('editLimit').value=savedLimit();lock('editLimit',true)};
+}
+// How long the new order alert stays up, in seconds.
+const alertSecs=()=>{let s=6;try{s=Math.floor(Number(localStorage.getItem('alertSeconds')))||6}catch{}return Math.min(600,Math.max(1,s))};
+$('alertSecs').value=alertSecs();
+{const row=$('alertSecs').parentElement;
+ row.querySelector('[data-edit]').onclick=()=>{lock('alertSecs',false);$('alertSecs').focus()};
+ row.querySelector('[data-no]').onclick=()=>{$('alertSecs').value=alertSecs();lock('alertSecs',true)};
+ row.querySelector('[data-ok]').onclick=()=>{try{localStorage.setItem('alertSeconds',$('alertSecs').value.trim()||'6')}catch{return say('Could not save the alert duration.')}$('alertSecs').value=alertSecs();lock('alertSecs',true)};
+}
+// ---- online orders
+const pay=payments({getOrders:()=>orders,put,save:patch=>saveShop(patch),say,native});
+let shopConfig={};
+const editingField=id=>!$(id).disabled;
+// A field being edited keeps what is typed until Confirm or Cancel.
+const showConfig=c=>{shopConfig=c;if(!editingField('shopPhone'))$('shopPhone').value=c.phone||'';if(!editingField('sunPlace'))$('sunPlace').value=c.sundayPlace||'';if(!editingField('scriptUrl'))$('scriptUrl').value=c.scriptUrl||'';$('sunSpecial').checked=!!c.sundaySpecial;$('sunAll').checked=!!c.sundayAll;$('hoursOn').checked=!!c.hoursOn;$('openTime').value=c.openTime||'';$('closeTime').value=c.closeTime||'';$('paused').checked=!!c.paused;pay.show(c);for(const k of ['open','close']){const v=c[k+'Time'];$(k+'AP').textContent=v?`(${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'})`:''}badges()};
+const t12=v=>`${v.slice(0,2)%12||12}:${v.slice(3)} ${v.slice(0,2)<12?'AM':'PM'}`;
+function badges(){
+ const c=shopConfig,p=savedPrinter(),get=k=>{try{return localStorage.getItem(k)}catch{return null}},last=get('lastExport');
+ $('bStore').textContent=$('signedIn').hidden?'Signed out':c.hoursOn&&c.openTime&&c.closeTime?`${t12(c.openTime)} – ${t12(c.closeTime)}`:'Signed in · no hours';
+ $('bPrint').textContent=!btOn()?'Print screen':p?p.name||'Direct':'RawBT';
+ $('bCalls').textContent=callerOn()?'Caller on':'Caller off';
+ $('bBackup').textContent=last?'Exported '+new Date(+last).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'No export yet'
+}
+let audio=null;
+addEventListener('pointerdown',()=>{try{audio??=new AudioContext();audio.resume()}catch{}},{once:true});
+function chime(){
+ try{
+  audio??=new AudioContext();audio.resume();
+  [0,.25,.5].forEach((t,i)=>{const o=audio.createOscillator(),g=audio.createGain(),at=audio.currentTime+t;o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.4,at);g.gain.exponentialRampToValueAtTime(.001,at+.22);o.connect(g).connect(audio.destination);o.start(at);o.stop(at+.23)})
+ }catch{}
+}
+let arrived=0,arrivedAt='';
+let alertTimer=0;
+// The countdown starts only while the app is on screen.
+function armAlert(){clearTimeout(alertTimer);if(!$('online').hidden&&!document.hidden)alertTimer=setTimeout(hideOnline,alertSecs()*1000)}
+document.addEventListener('visibilitychange',armAlert);
+function announce(text,where){arrived++;arrivedAt=where;$('onlineView').textContent=arrived>1?`${arrived} new orders. View`:`${text}. View`;$('online').hidden=false;armAlert();chime()}
+async function receiveOrder(key,v){
+ if(orders.some(o=>o.id===key||o.keys?.includes(key)))return true;
+ if(!v?.items)return false;
+ // Prices come from this phone's menu, never from the customer's browser.
+ const unknown=[];
+ const items=Object.values(v.items).map(i=>{
+  // A custom item never takes a price from the customer's browser.
+  if(i.custom||String(i.id).startsWith('custom-'))return{n:text(i.n).slice(0,60),p:0,q:Math.min(50,Math.max(1,Math.round(num(i.q)))),custom:true};
+  const m=menu.find(m=>cloudKey(m.id)===String(i.id));if(!m)unknown.push(text(i.n));return{n:m?label(m):text(i.n),p:m?m.p:num(i.p),q:Math.min(50,Math.max(1,Math.round(num(i.q))))}});
+ const total=sumItems(items),ts=num(v.timestamp||v.createdAt)||Date.now();
+ if(v.orderType==='dine-in'){
+  let n=num(v.tableNumber);
+  if(!TABLES.includes(n))return false;
+  let seat=isSeat(v.seat)?v.seat:'';
+  // An order from a joined table belongs to the main table's bill.
+  const host=hostOf(n);
+  if(host){n=host.tableNumber;seat=host.seat||''}
+  const more=!!openBill(n,seat),asked=host||more?[]:joinedOf({...v,tableNumber:n}),joined=asked.filter(isFree);
+  const ok=await addToTable(n,seat,items,{persons:[...PERSONS,'4+'].includes(v.persons)?v.persons:'1',ts,key,joined,cook:text(v.note).slice(0,200)});
+  if(ok)announce(`${where(n,seat)}: ${more?'more dishes':'new order'}, ${rs(total)}${joined.length<asked.length?'. A table to be joined was not free':''}`,'dine');
+  return ok
+ }
+ const phone=tenDigits(v.phone||'');
+ if(phone.length!==10)return false;
+ const notes=[];
+ if(total!==num(v.total))notes.push(`Customer was shown ${rs(num(v.total))}. Confirm the total.`);
+ if(unknown.length)notes.push('Not on this menu: '+unknown.join(', '));
+ const ok=await put('orders',{id:key,orderType:'online',phone,name:text(v.name).slice(0,60),addr:text(v.location).slice(0,200),items,total,method:v.payment==='UPI'?'UPI':'Cash',paid:'Pending',status:'New Order',ts,online:true,...(/^(https:\/\/www\.google\.com\/maps\?q=)?-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v.gps)?{gps:v.gps.startsWith('https:')?v.gps:'https://www.google.com/maps?q='+v.gps}:{}),cook:text(v.note).slice(0,200),note:notes.join(' '),...(/^GC-\d{4}$/.test(v.upiRef)?{upiRef:v.upiRef}:{})});
+ if(ok)pay.arrived();
+ if(ok)announce(`New online order: ${text(v.name).slice(0,30)}, ${rs(total)}`,'orders');
+ return ok
+}
+// A fresh install takes the menu that is already online, so reinstalling never overwrites it.
+function adoptMenu(remote,pending){
+ const next=new Map(Object.entries(remote).map(([id,d])=>[id,{id,n:text(d.n),p:num(d.p),c:text(d.c),o:num(d.o),on:(d.on??d.inStock)!==false,coff:!!d.catOff}]));
+ for(const d of cardDishes())if(!(d.p>0)&&!next.has(d.id))next.set(d.id,d);
+ for(const m of menu)if(cloudKey(m.id) in pending)next.set(cloudKey(m.id),m);
+ for(const[id,v]of Object.entries(pending))if(v===null)next.delete(id);
+ const merged=[...next.values()];
+ localStorage.setItem('menu',JSON.stringify(merged));menu=merged;draw()
+}
+const cloudKey=id=>String(id).replace(/[.#$\[\]\/]/g,'_');
+const hideOnline=()=>{clearTimeout(alertTimer);arrived=0;$('online').hidden=true};
+$('onlineX').onclick=hideOnline;
+$('onlineView').onclick=()=>{hideOnline();if(arrivedAt==='dine')return show('dine');$('date').value='';$('q').value='';filter='New Order';draw();show('orders')};
+// Orders changed on the other phone.
+function applyShared(changes){
+ const next=new Map(local.get('orders').map(o=>[o.id,o]));
+ for(const c of changes)c.order?next.set(c.id,c.order):next.delete(c.id);
+ const all=[...next.values()].sort((a,b)=>b.ts-a.ts);
+ try{localStorage.setItem('orders',JSON.stringify(all))}catch{return say('Could not save. The storage may be full.')}
+ orders=all;
+ if(editId&&!orders.some(o=>o.id===editId))say('This order was deleted on the other phone.');
+ draw()
+}
+receiveOrder.alert=(o,more)=>announce(o.orderType==='dine-in'?`${billName(o)}: ${more?'more dishes':'new order'}, ${rs(o.total)}`:`New online order: ${text(o.name).slice(0,30)}, ${rs(o.total)}`,o.orderType==='dine-in'?'dine':'orders');
+let numberTimer=0;
+async function startCloud(){
+ try{
+  const {createCloud}=await import('./cloud.js');
+  const{readConfig}=await import('./cloud.js');
+  showConfig(readConfig());
+  cloud=createCloud({getMenu:()=>menu,onAdopt:adoptMenu,onConfig:showConfig,onOrder:receiveOrder,onShared:applyShared,onNumbers:()=>{clearTimeout(numberTimer);numberTimer=setTimeout(draw,150)},status:(note,user)=>{
+   $('cloudNote').textContent=note;
+   $('signIn').hidden=!!user;$('signedIn').hidden=!user;$('shopSettings').hidden=$('scriptSettings').hidden=$('paySettings').hidden=!user;$('payNote').hidden=!!user;$('scriptNote').hidden=!!user;$('storeNote').hidden=!!user;badges()
+  }});
+  await cloud.start()
+ }catch{$('cloudNote').textContent='Online ordering could not load.'}
+}
+$('login').onclick=async()=>{
+ $('login').disabled=true;
+ try{await cloud.signIn($('email').value.trim(),$('password').value);$('password').value=''}
+ catch{$('cloudNote').textContent='Sign in failed. Check the email, password and internet.'}
+ $('login').disabled=false
+};
+$('logout').onclick=()=>cloud.signOut();
+function saveShop(patch){
+ if(!cloud)return say('Online ordering has not loaded. Reopen the app.');
+ const config={...shopConfig,...patch};
+ cloud.saveConfig(config);showConfig(config);
+ say(config.hoursOn&&(!config.openTime||!config.closeTime)?'Set both opening and closing times, or hours are not applied.':config.sundaySpecial&&!config.sundayPlace?'Enter the Sunday place name, or Sunday stays closed.':'Online order settings saved.')
+}
+for(const[id,key]of[['hoursOn','hoursOn'],['sunSpecial','sundaySpecial'],['sunAll','sundayAll'],['paused','paused'],['openTime','openTime'],['closeTime','closeTime']])
+ $(id).onchange=()=>saveShop({[key]:$(id).type==='checkbox'?$(id).checked:$(id).value});
+function lock(id,locked){
+ $(id).disabled=locked;
+ for(const b of $(id).parentElement.querySelectorAll('button'))b.hidden=b.dataset.edit?!locked:locked
+}
+for(const[id,key]of[['shopPhone','phone'],['sunPlace','sundayPlace'],['scriptUrl','scriptUrl']]){
+ const row=$(id).parentElement;
+ row.querySelector('[data-edit]').onclick=()=>{lock(id,false);$(id).focus()};
+ row.querySelector('[data-no]').onclick=()=>{lock(id,true);showConfig(shopConfig)};
+ row.querySelector('[data-ok]').onclick=()=>{if(!cloud)return say('Online ordering has not loaded. Reopen the app.');const v=key==='phone'?$(id).value.replace(/[^\d+]/g,''):$(id).value.trim();if(key==='scriptUrl'&&v&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v))return say('The script URL must start with https://script.google.com/ and end with /exec.');lock(id,true);saveShop({[key]:v})};
+}
+$('settings').addEventListener('change',badges);
+document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.acc').forEach(x=>{if(x!==d)x.open=false})}));
+document.querySelectorAll('.acc').forEach(d=>d.addEventListener('toggle',badges));
+
+document.addEventListener('change',e=>{const{k,id}=e.target.dataset,o=orders.find(o=>o.id===id);if(!k||!o)return;if(k==='paid'&&e.target.value==='Paid'&&hasUnpriced(o)){say(PRICE_FIRST);return draw()}put('orders',{...o,[k]:e.target.value})});
+document.addEventListener('click',e=>{
+ const h=e.target.closest('[data-head]'),x=e.target.closest('[data-clear]');
+ if(x){$(x.dataset.clear).value='';draw()}
+ if(!h||searched[h.dataset.list])return;
+ const set=opened[h.dataset.list],c=h.dataset.head;
+ if(!set.delete(c)){set.clear();set.add(c)}
+ const top=h.getBoundingClientRect().top,id=h.parentElement.closest('[id]')?.id;
+ draw();
+ const now=[...document.querySelectorAll(`#${id} [data-head]`)].find(x=>x.dataset.head===c);
+ if(now)scrollBy({top:now.getBoundingClientRect().top-top,behavior:'instant'});
+});
+$('day').addEventListener('input',()=>monthly=false);
+['find','findItem','q','date','day'].forEach(i=>$(i).addEventListener('input',draw));
+$('presets').onclick=e=>{const p=e.target.dataset.period;if(!p)return;monthly=p==='month';const d=new Date();if(p==='yesterday')d.setDate(d.getDate()-1);$('day').value=dayOf(d);draw()};
+$('allDates').onclick=()=>{$('date').value='';draw()};
+filter='New Order';
+$('key').innerHTML=[['off','Mark Out of Stock'],['edit','Edit'],['del','Remove']].map(([i,l])=>`<span>${ICON[i]}${l}</span>`).join('');
+$('day').value=dayOf(Date.now());show('new');draw();
+if('serviceWorker' in navigator&&!window.Capacitor)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+db=await window.claude?.use('db')||null;
+initOos({getOrders:()=>orders,getMenu:()=>menu,label,cloudKey,put,print,say,
+ kotText:(o,note)=>{const dine=o.orderType==='dine-in';return kot({id:o.id,customer:dine?null:o,table:dine?tableLine(billName(o)):'Delivery',persons:dine?o.persons:'',time:Date.now(),note,items:merged(allLines(o))})},
+ // A draft made from the old dishes must not be saved over the change.
+ after:id=>{held=held.filter(h=>h.editId!==id);if(editId===id){finish();show(orders.find(o=>o.id===id)?.orderType==='dine-in'?'dine':'orders')}else drawOosEdit()}});
+if(db){
+ const fail=()=>say('Could not load records. Reload the page.'),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+ db.collection('menu').limit(1000).onSnapshot(s=>{menu=rows(s);say();draw()},fail);
+ db.collection('orders').orderBy('ts','desc').limit(1000).onSnapshot(s=>{orders=rows(s);draw()},fail);
+}else{loadCard();menu=local.get('menu');orders=local.get('orders');say('Records are saved on this device only.');draw();startCloud()}
 </script>
-<script src="toast.js"></script>
-<script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=18"></script>
-</html>
-
-

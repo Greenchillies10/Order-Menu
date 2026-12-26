@@ -1,0 +1,129 @@
+{
+  "rules": {
+    "public_config": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "public_menu": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "table_status": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "admin_tokens": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'", ".write": "auth != null && auth.uid === $uid && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+    },
+    "admin_orders": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "order_alerts": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      "$orderId": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+        "choice": {
+          ".write": "data.parent().child('options').exists() && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['action','chosenAt']) && (newData.child('action').val() === 'drop' ? !newData.child('chosenId').exists() : newData.child('action').val() === 'swap' && newData.child('chosenId').isString() && root.child('order_alerts/' + $orderId + '/options/' + newData.child('chosenId').val()).exists())",
+          "action": { ".validate": "newData.val() === 'swap' || newData.val() === 'drop'" },
+          "chosenId": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "chosenAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "settings": {
+      "delivery": { ".read": true, ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'" }
+    },
+    "counters": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'"
+    },
+    "green chillies 10": {
+      ".read": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      ".write": "auth != null && auth.uid === 'nCFduTjMDzbji8wCNErSidkqnAh2'",
+      "$order": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.child('orderType').val() === 'dine-in' ? newData.hasChildren(['tableNumber','persons','items','total','timestamp']) : newData.hasChildren(['name','phone','location','payment','items','total','createdAt'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{10}$/)"
+        },
+        "location": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "gps": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "deliveryMode": { ".validate": "newData.val() === 'delivery' || newData.val() === 'hostel' || newData.val() === 'takeaway'" },
+        "distanceKm": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "hostelName": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "payment": {
+          ".validate": "newData.val() === 'Cash' || newData.val() === 'UPI'"
+        },
+        "total": {
+          ".validate": "newData.isNumber()"
+        },
+        "createdAt": {
+          ".validate": "newData.val() === now"
+        },
+        "items": {
+          "$i": {
+            ".validate": "newData.hasChildren(['id','n','p','q'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "p": {
+              ".validate": "newData.isNumber()"
+            },
+            "q": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 50"
+            },
+            "custom": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "orderType": {
+          ".validate": "newData.val() === 'online' || newData.val() === 'dine-in'"
+        },
+        "tableNumber": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+        },
+        "persons": {
+          ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3' || newData.val() === '4' || newData.val() === '5' || newData.val() === '6' || newData.val() === '7' || newData.val() === '8' || newData.val() === '9' || newData.val() === '10' || newData.val() === '11' || newData.val() === '12' || newData.val() === '13' || newData.val() === '14' || newData.val() === '15' || newData.val() === '4+'"
+        },
+        "timestamp": {
+          ".validate": "newData.val() === now"
+        },
+        "joinedTables": {
+          "$i": {
+            ".validate": "($i === '0' || $i === '1' || $i === '2' || $i === '3') && newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+          }
+        },
+        "upiRef": {
+          ".validate": "newData.isString() && newData.val().matches(/^GC-[0-9]{4}$/)"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "seat": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().matches(/^A?B?C?D?$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
