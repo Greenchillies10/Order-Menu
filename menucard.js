@@ -4,7 +4,6 @@ export function menuCard({ menu, available, add, label, qty, sub }) {
   const low = s => String(s || '').toLowerCase().replace(/chilly/g, 'chilli').replace(/\s+/g, ' ').trim();
   const key = s => low(s).replace(/\b(wraps?|rolls?)\b/g, '').split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
   document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Great+Vibes&display=swap"><style>
-#mcOpen{display:block;width:100%;min-height:50px;margin:0 0 12px;background:#1C3B2B;color:#FAF6EE;border:2px solid #9A7B3E;border-radius:8px}
 #mc{width:100%;max-width:900px;height:100%;height:100dvh;max-height:none;margin:auto;padding:0;border:0;background:#FAF6EE;color:#1C3B2B;overflow:auto;font:400 16px/1.35 'Crimson Text',Georgia,serif}
 #mc *{font-weight:400}
 #mc button{font:inherit;color:inherit;background:none;border:0;border-radius:0;margin:0;padding:0;min-height:34px}
@@ -110,7 +109,9 @@ export function menuCard({ menu, available, add, label, qty, sub }) {
   }
 
   let timer;
-  open.onclick = () => { render(); dlg.showModal(); dlg.scrollTop = 0 };
+  open.setAttribute('aria-expanded', 'false');
+  open.onclick = () => { render(); dlg.showModal(); dlg.scrollTop = 0; open.setAttribute('aria-expanded', 'true') };
+  dlg.addEventListener('close', () => open.setAttribute('aria-expanded', 'false'));
   dlg.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;

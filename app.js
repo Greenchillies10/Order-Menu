@@ -4,7 +4,7 @@ import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=4';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=1';
-import { menuCard } from './menucard.js?v=2';
+import { menuCard } from './menucard.js?v=3';
 import { pickOnMap, inAppBrowser } from './mappick.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -56,6 +56,11 @@ drawerNote.value = $('note').value;
 function drawCart() {
   const items = chosen();
   $('cartBox').hidden = !items.length;
+  const count = items.reduce((t, i) => t + i.q, 0);
+  for (const id of ['mcOpen', 'quickOpen']) {
+    if (count) $(id).dataset.n = `${count} selected`;
+    else delete $(id).dataset.n;
+  }
   // The drawer names the category on every line, as in "Veg (Veg Noodles)".
   drawer.update(items.map(({ id, n, p, q }) => ({ name: isCustom(id) ? n : `${menu[id].n} (${menu[id].c})`, price: p, qty: q, minus: `data-id="${esc(id)}" data-d="-1"`, plus: `data-id="${esc(id)}" data-d="1"` })));
 }
