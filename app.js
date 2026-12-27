@@ -4,8 +4,8 @@ import { cartBar, customBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=5';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=2';
-import { menuCard } from './menucard.js?v=4';
-import { readMapLink, isPoint } from './mappick.js?v=4';
+import { menuCard } from './menucard.js?v=5';
+import { readMapLink, isPoint } from './mappick.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -295,6 +295,13 @@ const DONE = 'confirmedOrder', LAST = 'lastOrder';
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
 const validId = id => /^[\w-]{10,40}$/.test(id || '') ? id : '';
 let ownOrder = true;
+// A readable invoice number worked out from the order's key and India date, so it is the same after every reload.
+function invoiceNo(id, at) {
+  let n = 0;
+  for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: '2-digit', month: '2-digit', day: '2-digit' }).format(at || Date.now()).replace(/-/g, '');
+  return `INV-${day}-${n.toString(36).toUpperCase().padStart(5, '0').slice(-5)}`;
+}
 // Lets a home delivery customer send WhatsApp's own current location for this order.
 const wa = document.createElement('div');
 wa.hidden = true;
@@ -305,7 +312,12 @@ function showWa() {
   let tel = String(config?.phone || '').replace(/\D/g, '').replace(/^0/, '');
   if (tel.length === 10) tel = '91' + tel;
   wa.hidden = !(waOrder && tel.length >= 11);
-  if (!wa.hidden) wa.firstChild.href = `https://wa.me/${tel}?text=${encodeURIComponent(`Hello, this is ${waOrder.name}. Order ID: ${waOrder.id}. I am sharing my delivery location.`)}`;
+  if (wa.hidden) return;
+  const place = String(waOrder.location || '').split(' | ')[0];
+  const link = isPoint(waOrder.gps) ? 'https://maps.google.com/?q=' + waOrder.gps : waOrder.gps || String(waOrder.location || '').split(' | ')[1] || '';
+  const text = `Hi Green Chillies, I'm ${waOrder.name} (Order #${invoiceNo(waOrder.id, waOrder.at)}, ${place}). ` + (link ? `My location:\n${link}` : 'Sharing my live location pin below:\n');
+  wa.firstChild.href = `https://wa.me/${tel}?text=${encodeURIComponent(text)}`;
+  wa.lastChild.textContent = link ? 'Send the message in WhatsApp.' : 'Send this message, then tap 📎 → Location.';
 }
 const reorderButton = document.createElement('button');
 reorderButton.type = 'button'; reorderButton.className = 'go'; reorderButton.hidden = true;
@@ -316,7 +328,7 @@ const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
   if (o?.shared) $('summary').innerHTML = '<div data-live></div>';
-  else if (o?.items) $('summary').innerHTML = row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div><div data-live data-note="' + h(o.note || '') + '">' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand') + '</div>';
+  else if (o?.items) $('summary').innerHTML = row('Invoice No.', invoiceNo(o.id, o.at)) + row('Name', o.name) + row('Phone', o.phone) + row('Location', o.location) + row('Payment', o.payment) + '<div class="tear"></div><div data-live data-note="' + h(o.note || '') + '">' + o.items.map(i => row(`${i.q} × ${i.n}`, priceText(i))).join('') + (o.note ? row('Note', o.note) : '') + row(o.items.some(i => !(i.p > 0)) ? 'Total (+ custom items)' : 'Grand Total', rs(o.amount), 'grand') + '</div>';
   else $('summary').textContent = saved;
   orderId = o?.id || '';
   const pay = stored('orderPay:' + orderId);
@@ -516,7 +528,10 @@ async function place(details) {
     // The counter phone is told only after the order is saved; this never delays the customer.
     const send = data => {
       const ref = api.push(api.ref(database, ORDERS_PATH));
-      return api.set(ref, data).then(() => { id = ref.key; notify({ orderId: ref.key, ...data }) });
+      const full = { ...data, invoiceNo: invoiceNo(ref.key, Date.now()) };
+      // Database rules that do not allow invoiceNo still accept the order without it.
+      return api.set(ref, full).then(() => full, e => { if (denied(e)) return api.set(ref, data).then(() => data); throw e })
+        .then(saved => { id = ref.key; notify({ orderId: ref.key, ...saved }) });
     };
     const denied = e => /permission/i.test(e.message);
     // Older database rules reject upiRef, and older ones still reject orderType.
@@ -524,7 +539,7 @@ async function place(details) {
       .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
       .catch(e => { if (denied(e)) return send(plain); throw e }) };
     await attempt(order);
-    const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note, deliveryMode: details.deliveryMode, at: Date.now() });
+    const receipt = JSON.stringify({ id, name, phone, location, payment, items, amount, note, deliveryMode: details.deliveryMode, gps: details.gps || '', at: Date.now() });
     remember(details);
     try {
       sessionStorage.setItem(DONE, receipt);

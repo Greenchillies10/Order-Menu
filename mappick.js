@@ -3,7 +3,9 @@ export const isPoint = v => /^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(v || '');
 
 // Returns "lat,lng", or the link itself when a Google Maps link carries no coordinates, or ''.
 export function readMapLink(text) {
-  const raw = String(text).match(/https:\/\/\S+/i)?.[0];
+  // A link pasted without https:// (or with http://) is completed, so it stays clickable in WhatsApp.
+  const found = String(text).match(/https?:\/\/\S+/i)?.[0] || String(text).match(/(?:^|\s)((?:(?:www|maps)\.)?(?:google\.(?:com|co\.in)|maps\.app\.goo\.gl|goo\.gl)\/\S*)/i)?.[1];
+  const raw = found && 'https://' + found.replace(/^https?:\/\//i, '');
   let u; try { u = new URL(raw) } catch { return '' }
   const h = u.hostname.replace(/^www\./, '');
   const short = h === 'maps.app.goo.gl' ? u.pathname.length > 8 : h === 'goo.gl' && /^\/maps\/.{6,}/.test(u.pathname);
