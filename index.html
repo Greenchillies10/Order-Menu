@@ -31,25 +31,30 @@ body.searching{padding-bottom:50vh}
 .link{border:0;background:none;text-decoration:underline;color:var(--leaf);padding:8px 0}input[readonly]{opacity:.7}
 .subtotal{display:flex;justify-content:space-between;font-weight:800;padding-top:8px}#cartBox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
 .cathead span{text-transform:uppercase}.cathead span small{text-transform:none}
-.paypick{display:flex;gap:8px;margin:6px 0}.paypick label{flex:1;position:relative}.paypick input{position:absolute;opacity:0;inset:0;width:100%;margin:0}.paypick span{display:block;text-align:center;border:1px solid var(--line);border-radius:24px;padding:10px;font-weight:700}.paypick input:checked+span{background:var(--leaf);border-color:var(--leaf);color:var(--on)}.paypick input:focus-visible+span{outline:2px solid var(--leaf);outline-offset:2px}
+.paypick{display:flex;gap:8px;margin:6px 0}.paypick label{flex:1;position:relative}.paypick input{position:absolute;opacity:0;inset:0;width:100%;margin:0}.paypick span{display:block;text-align:center;border:1px solid var(--line);border-radius:24px;padding:10px;font-weight:700}.paypick input:focus-visible+span{outline:2px solid var(--leaf);outline-offset:2px}
 .tick{width:72px;height:72px;fill:none;stroke:var(--leaf);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.tick *{stroke-dasharray:160;animation:draw .9s ease both}.tick path{animation-delay:.35s}@keyframes draw{from{stroke-dashoffset:160}}@media(prefers-reduced-motion:reduce){.tick *{animation:none}}
 .tag{display:inline-block;border:1px solid var(--leaf);color:var(--leaf);border-radius:20px;padding:2px 12px;font-size:.85rem;font-weight:700}#summary{text-align:left;margin:16px 0}.row2{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.row2 span:last-child{text-align:right;overflow-wrap:anywhere;min-width:0}.tear{position:relative;border-top:2px dashed var(--line);margin:14px 0}.tear:before,.tear:after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}.tear:before{left:-28px}.tear:after{right:-28px}.grand{background:var(--leaf);color:var(--on);border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:800;font-size:1.15rem}
 #done{overflow:hidden}
-#hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}#hostelChips [aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+#hostelChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#hostelChips:empty{display:none}#hostelChips button{border-radius:22px}
 #done .go,#done .link{margin-top:8px}
 .missing{outline:3px solid var(--red);outline-offset:2px}
 .brand{display:flex;align-items:center;gap:8px;padding:2px 0 10px;margin-bottom:12px;border-bottom:1px solid var(--line)}.brand div{flex:1;min-width:0}.brand h1{margin:0;font-size:1.25rem;line-height:1.2}.brand small{font-size:.8rem}
 #call{flex:none;display:flex;align-items:center;min-height:40px;padding:4px 10px;border:1px solid var(--gold);border-radius:22px;color:var(--leaf);text-decoration:none;font-weight:700;font-size:.8rem;white-space:nowrap}
 #mode{display:grid;grid-template-columns:repeat(3,1fr)}#mode span{display:flex;align-items:center;justify-content:center;height:100%;min-height:46px;padding:8px 4px}
 #mcOpen,#quickOpen{width:100%;min-height:50px;margin:0 0 8px}#mcOpen,#quickOpen{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--bg);border:1.5px solid var(--gold);border-radius:8px;color:var(--leaf);font-weight:700;text-transform:none}
-#mcOpen[aria-expanded=true],#quickOpen[aria-expanded=true],#mcOpen:active,#quickOpen:active{background:color-mix(in srgb,var(--leaf) 14%,var(--bg));border:2px solid var(--gold)}
-:root:not(.classic) :is(#mcOpen,#quickOpen):is([aria-expanded=true],:active),:root:not(.classic) .paypick input:checked+span{background:rgba(28,59,43,.14);border:2px solid #9A7B3E;color:#1C3B2B}
 #mcOpen[data-n]::after,#quickOpen[data-n]::after{content:attr(data-n);margin-left:auto;flex:none;font:700 .75rem/1.6 system-ui,sans-serif;white-space:nowrap;padding:0 8px;border:1px solid var(--gold);border-radius:20px;background:#9A7B3E26;color:var(--leaf)}
 :root:not(.classic) :is(#mcOpen,#quickOpen)[data-n]::after{color:#6f5728}
 :root:not(.classic) body{font:17px/1.4 'Crimson Text',Georgia,serif}:root:not(.classic) :is(h1,h2,.cathead,#send){font-family:'Cinzel',Georgia,serif}:root:not(.classic) .dish{border-bottom-color:#9A7B3E55}:root:not(.classic) .dish.sel{border:2px solid var(--gold)}
+.paypick input:checked+span,#hostelChips button[aria-pressed=true],.pill[aria-pressed=true]{background:#1C3B2B;border:1px solid #1C3B2B;color:#FFFFFF}
+.pill{border-radius:22px;white-space:nowrap;flex:none}
+.find{flex-wrap:wrap}.jump{display:flex;gap:6px;flex-basis:100%;min-width:0;overflow-x:auto;padding-bottom:2px}.jump:empty,body.searching .jump{display:none}.find .jump button{width:auto;padding:6px 14px}
+#prepBanner{border:1px solid #9A7B3E;background:#9A7B3E26;border-radius:10px;padding:10px;margin-bottom:12px;text-align:center;font-weight:700}
+#minBar{margin:8px 0;font-size:.9rem;font-weight:700}#minBar i{display:block;height:8px;border-radius:8px;background:#9A7B3E33;overflow:hidden;margin-top:4px}#minBar b{display:block;height:100%;background:#9A7B3E;transition:width .25s}#minBar.ok b{background:#1C3B2B}
+#cookChips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#cookChips button{font-size:.9rem;padding:6px 12px}
 </style>
 <main>
 <header class="brand"><div><h1>Green Chillies</h1><small>Order Online</small></div><a id="call" hidden>📞 Call Restaurant</a></header>
+<div id="prepBanner" role="status" hidden></div>
 <div class="box" id="gate" role="status" hidden><p id="gateText"></p>
  <select id="sundayList" aria-label="Choose your Sunday delivery location" hidden></select></div>
 <div id="shop" hidden>
@@ -92,7 +97,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </html>
 
 

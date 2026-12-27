@@ -6,15 +6,26 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 // With share on, the tracker also offers the tracking link and asks the customer to stay on the page.
-export function orderTracker(before, { share = false, onStatus = () => {} } = {}) {
+export function orderTracker(before, { share = false, onStatus = () => {}, prep = () => ({ on: false, mins: 0 }) } = {}) {
   const style = document.createElement('style');
-  style.textContent = `#track{margin:16px 0 0}#track ol{display:flex;gap:4px;list-style:none;margin:0;padding:0}#track li{flex:1;min-width:0;border-top:6px solid var(--line);padding-top:6px;font-size:.75rem;color:var(--mute)}#track li.on{border-color:var(--leaf);color:var(--ink)}#track li[aria-current]{font-weight:800}#track li.done{color:var(--leaf);font-weight:800}#track p{margin:8px 0 0;font-size:.85rem;color:var(--mute)}#track .keep{border:2px solid #e0a100;border-radius:8px;padding:10px;margin:12px 0 8px;font-weight:700;color:var(--ink)}#track button{width:100%}#track.cancelled ol,#track.cancelled .keep{display:none}#track.cancelled p[data-note]{color:var(--red);font-weight:800;font-size:1.1rem}`;
+  style.textContent = `#track{margin:16px 0 0}#track ol{display:flex;gap:4px;list-style:none;margin:0;padding:0}#track li{flex:1;min-width:0;border-top:6px solid var(--line);padding-top:6px;font-size:.75rem;color:var(--mute)}#track li.on{border-color:var(--leaf);color:var(--ink)}#track li[aria-current]{font-weight:800}#track li.done{color:var(--leaf);font-weight:800}#track p{margin:8px 0 0;font-size:.85rem;color:var(--mute)}#track .keep{border:2px solid #e0a100;border-radius:8px;padding:10px;margin:12px 0 8px;font-weight:700;color:var(--ink)}#track button{width:100%}#track p[data-eta]{font-size:1.15rem;font-weight:800;color:var(--ink)}#track.cancelled ol,#track.cancelled .keep{display:none}#track.cancelled p[data-note]{color:var(--red);font-weight:800;font-size:1.1rem}`;
   document.head.append(style);
   const box = document.createElement('div');
   box.id = 'track'; box.hidden = true;
-  box.innerHTML = '<ol></ol><p data-note aria-live="polite"></p>' + (share ? '<p class="keep">Please don\'t close this page if you want to receive live updates.</p><button type="button">🔗 Copy / Share Tracking Link</button>' : '');
+  box.innerHTML = '<ol></ol><p data-eta hidden></p><p data-note aria-live="polite"></p>' + (share ? '<p class="keep">Please don\'t close this page if you want to receive live updates.</p><button type="button">🔗 Copy / Share Tracking Link</button>' : '');
   before.before(box);
   let watching = '', stop = null, timer = 0, wait = 3000, mode = '';
+  let placed = 0, stageNow = 'received', ownMins = 0;
+  // Minutes left are counted from when this phone placed the order. A prepMins on the order wins over the shop's.
+  const eta = () => {
+    const line = box.querySelector('[data-eta]'), { on, mins } = prep(), total = ownMins || mins;
+    line.hidden = !(on && total && placed && (stageNow === 'received' || stageNow === 'preparing'));
+    if (line.hidden) return;
+    const left = Math.ceil((placed + total * 60000 - Date.now()) / 60000);
+    line.textContent = left > 0 ? `⏳ Ready in ~${left} min${left === 1 ? '' : 's'}` : '⏳ Almost ready, any moment now';
+  };
+  setInterval(eta, 15000);
+  document.addEventListener('visibilitychange', eta);
 
   const button = box.querySelector('button');
   if (button) button.onclick = async () => {
@@ -36,7 +47,10 @@ export function orderTracker(before, { share = false, onStatus = () => {} } = {}
   const show = value => {
     const v = value && typeof value === 'object' ? value : { status: value };
     mode = v.deliveryMode || mode;
-    paint(v.status || 'received');
+    stageNow = v.status || 'received';
+    ownMins = Number(v.prepMins) > 0 ? Math.round(Number(v.prepMins)) : 0;
+    paint(stageNow);
+    eta();
     // Only a status actually saved by the counter is passed on.
     onStatus(v.status || '');
     const live = before.querySelector('[data-live]');
@@ -61,9 +75,11 @@ export function orderTracker(before, { share = false, onStatus = () => {} } = {}
   };
 
   // own is false for a shared link: the viewer may follow the order but not change it.
-  return (id, db, database, own = true) => {
+  const start = (id, db, database, own = true, at = 0) => {
     if (db && database) watchAlerts(own ? id : '', db, database);
     if (!id) return;
+    placed = Number(at) || placed;
+    eta();
     if (box.hidden) { box.hidden = false; paint('received') }
     if (!db || !database || watching === id) return;
     stop?.();
@@ -71,4 +87,6 @@ export function orderTracker(before, { share = false, onStatus = () => {} } = {}
     watching = id;
     listen(id, db, database);
   };
+  start.refresh = eta;
+  return start;
 }
