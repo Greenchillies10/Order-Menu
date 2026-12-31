@@ -48,6 +48,15 @@ export function orderTracker(before, { share = false, onStatus = () => {}, prep 
     const v = value && typeof value === 'object' ? value : { status: value };
     mode = v.deliveryMode || mode;
     stageNow = v.status || 'received';
+    let info = box.querySelector('[data-call]');
+    if (!info) { info = document.createElement('div'); info.dataset.call = ''; box.prepend(info) }
+    const no = /^[\w-]{1,40}$/.test(v.invoiceNo || '') ? v.invoiceNo : '';
+    if (no) try { localStorage.setItem('inv:' + watching, no) } catch {}
+    info.innerHTML = (no ? `<p><b>Order number: ${no}</b></p>` : '') + (v.awaitingCall ? '<p class="keep">Please call the restaurant to confirm your order before we start preparing it.</p>' : '');
+    if (v.awaitingCall) db.get(db.ref(database, 'public_config/phone')).then(s => {
+      const tel = String(s.val() || '').replace(/[^\d+]/g, ''), p = info.querySelector('.keep');
+      if (tel && p) p.insertAdjacentHTML('beforeend', ` <a href="tel:${tel}">📞 Call${no ? ' about ' + no : ''}</a>`);
+    }).catch(() => {});
     ownMins = Number(v.prepMins) > 0 ? Math.round(Number(v.prepMins)) : 0;
     paint(stageNow);
     eta();

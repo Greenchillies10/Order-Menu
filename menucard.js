@@ -10,7 +10,7 @@ export function menuCard({ menu, available, add, label, qty, sub, totals, viewCa
 #mc nav{position:sticky!important;top:0!important;bottom:auto!important;z-index:2;display:flex;background:#FAF6EE;border-bottom:1px solid #9A7B3E;padding:env(safe-area-inset-top,0px) 0 0;margin:0}
 #mc nav button{flex:1;min-width:0;min-height:48px;font-size:14px}#mc nav [data-shut]{flex:none;align-self:center;margin:0 6px 0 2px;min-height:38px;padding:0 12px;white-space:nowrap;background:#FFFFFF;border:1px solid #9A7B3E;border-radius:22px;font-weight:600}
 #mcCart{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:596px;margin:auto;z-index:3}#mc #mcCart{display:flex;justify-content:space-between;align-items:center;gap:10px;width:auto;min-height:56px;padding:8px 16px;background:#1C3B2B;color:#FFFFFF;border-radius:14px;box-shadow:0 6px 20px #0005;font-weight:600;font-size:18px}#mc #mcCart[hidden]{display:none}
-#mc .pulse{animation:mcPulse .6s ease-out}@keyframes mcPulse{0%{box-shadow:0 0 0 0 #C9A24Bcc;background:#C9A24B66}100%{box-shadow:0 0 0 10px #C9A24B00}}@media(prefers-reduced-motion:reduce){#mc .pulse{animation:none}}
+@keyframes mcPulse{0%{box-shadow:0 0 0 0 #C9A24Bcc;background:#C9A24B66}100%{box-shadow:0 0 0 10px #C9A24B00}}@media(prefers-reduced-motion:reduce){}
 #mc section,#mc .cover{background:#FFFFFF;margin:10px 8px;padding:22px 12px;border:1px solid #9A7B3E;outline:1px solid #9A7B3E88;outline-offset:4px;scroll-margin-top:60px}
 #mc .cover{min-height:85vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#9A7B3E}
 #mc .cover small{font:400 12px 'Cinzel',serif;letter-spacing:.4em}#mc .cover svg{width:100%;max-width:440px}

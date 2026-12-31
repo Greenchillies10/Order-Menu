@@ -1,3 +1,4 @@
+import { signIn, sendOrder } from './send-order.js';
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
@@ -296,11 +297,10 @@ const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch {
 const validId = id => /^[\w-]{10,40}$/.test(id || '') ? id : '';
 let ownOrder = true;
 // A readable invoice number worked out from the order's key and India date, so it is the same after every reload.
-function invoiceNo(id, at) {
-  let n = 0;
-  for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: '2-digit', month: '2-digit', day: '2-digit' }).format(at || Date.now()).replace(/-/g, '');
-  return `INV-${day}-${n.toString(36).toUpperCase().padStart(5, '0').slice(-5)}`;
+// The restaurant issues the number; until it arrives a short reference is shown.
+function invoiceNo(id) {
+  try { const no = localStorage.getItem('inv:' + id); if (no) return no } catch {}
+  return 'Ref ' + String(id).slice(-5).toUpperCase();
 }
 // Lets a home delivery customer send WhatsApp's own current location for this order.
 const wa = document.createElement('div');
@@ -451,6 +451,7 @@ $('form').addEventListener('submit', async e => {
   if (!online) return say('You are offline. Check your internet and try again.');
   const payment = document.querySelector('[name=pay]:checked')?.value, amount = total();
   if (!payment) return need('payment', 'Please choose Cash or UPI to place your order.');
+  if (config?.callConfirm && !/^[6-9]\d{9}$/.test(phone)) return say('Please enter a valid 10-digit mobile number so you can confirm the order by phone.');
   const order = { name, phone, location, payment, items, total: amount };
   const note = $('note').value.trim().slice(0, 200);
   if (note) order.note = note;
@@ -526,15 +527,8 @@ async function place(details) {
     const { name, phone, location, payment, items, total: amount, note = '' } = details;
     let id = '';
     // The counter phone is told only after the order is saved; this never delays the customer.
-    const send = data => {
-      const ref = api.push(api.ref(database, ORDERS_PATH));
-      const full = { ...data, invoiceNo: invoiceNo(ref.key, Date.now()) };
-      // Database rules that do not allow invoiceNo still accept the order without it.
-      return api.set(ref, full).then(() => full, e => { if (denied(e)) return api.set(ref, data).then(() => data); throw e })
-        .then(saved => { id = ref.key; notify({ orderId: ref.key, ...saved }) });
-    };
-    const denied = e => /permission/i.test(e.message);
-    // Older database rules reject upiRef, and older ones still reject orderType.
+    const send = data => sendOrder(api, database, ORDERS_PATH, () => data)
+      .then(({ key, data: saved }) => { id = key; notify({ orderId: key, ...saved }) });
     const attempt = order => { const { upiRef, ...plain } = order; return send({ ...order, orderType: 'online' })
       .catch(e => { if (upiRef && denied(e)) return send({ ...plain, orderType: 'online' }); throw e })
       .catch(e => { if (denied(e)) return send(plain); throw e }) };
@@ -551,7 +545,7 @@ async function place(details) {
     cart = {}; extra = []; gps = ''; linkBox.value = linkNote.textContent = ''; drawerNote.value = $('note').value = ''; markCook(); opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
-  } catch { say('Your order was not sent. Please try again.') }
+  } catch { say('Your order was not accepted. The shop may be paused or closed, or please wait a minute and try again.') }
   $('send').disabled = false;
   sendLabel();
   return sent;
@@ -595,13 +589,15 @@ if (!isConfigured()) closed('Online ordering is not open yet.');
 else try {
   const [app, db] = await Promise.all(['app', 'database'].map(n => import(`${SDK}firebase-${n}.js`)));
   api = db;
-  database = db.getDatabase(app.initializeApp(firebaseConfig));
+  const firebaseApp = app.initializeApp(firebaseConfig);
+  signIn(firebaseApp);
+  database = db.getDatabase(firebaseApp);
   notify = createNotifier(db, database);
   track(orderId, api, database, ownOrder);
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); showWa(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); callNotice(); showWa(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; gate() });
   // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
@@ -614,3 +610,11 @@ else try {
     addMore.refresh();
   }, () => closed('The menu could not be loaded.'));
 } catch { closed('Could not connect. Check your internet and reload the page.') }
+
+function callNotice() {
+  let box = $('callNotice');
+  if (!box) { box = Object.assign(document.createElement('p'), { id: 'callNotice' }); box.style.cssText = 'border:2px solid #e0a100;border-radius:8px;padding:10px;font-weight:700'; $('send').before(box) }
+  const tel = String(config.phone || '').replace(/[^\d+]/g, '');
+  box.hidden = !config.callConfirm;
+  box.innerHTML = 'Please call the restaurant to confirm your order before we start preparing it. Your order number appears after you place it.' + (tel ? ` <a href="tel:${tel}">📞 Call now</a>` : '');
+}
