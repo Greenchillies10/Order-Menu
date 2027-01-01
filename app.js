@@ -2,7 +2,7 @@ import { signIn, sendOrder } from './send-order.js';
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
 import { cartBar, customBar } from './cartbar.js?v=3';
-import { orderTracker } from './tracker.js?v=5';
+import { orderTracker } from './tracker.js?v=6';
 import { addMoreDishes } from './addmore.js?v=1';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=2';
 import { menuCard } from './menucard.js?v=5';
@@ -308,6 +308,8 @@ wa.hidden = true;
 wa.innerHTML = '<a class="go" target="_blank" rel="noopener" style="display:block;border-radius:8px;padding:12px;margin-top:8px;text-decoration:none;font-weight:700">📍 Share Live Location on WhatsApp</a><small>In WhatsApp, send this message, then tap 📎 → Location.</small>';
 $('close').before(wa);
 let waOrder = null;
+// Built again on tap, so an invoice number that has just arrived is used.
+wa.firstChild.addEventListener('click', () => showWa());
 function showWa() {
   let tel = String(config?.phone || '').replace(/\D/g, '').replace(/^0/, '');
   if (tel.length === 10) tel = '91' + tel;
@@ -315,15 +317,10 @@ function showWa() {
   if (wa.hidden) return;
   const place = String(waOrder.location || '').split(' | ')[0];
   const link = isPoint(waOrder.gps) ? 'https://maps.google.com/?q=' + waOrder.gps : waOrder.gps || String(waOrder.location || '').split(' | ')[1] || '';
-  const text = `Hi Green Chillies, I'm ${waOrder.name} (Order #${invoiceNo(waOrder.id, waOrder.at)}, ${place}). ` + (link ? `My location:\n${link}` : 'Sharing my live location pin below:\n');
+  const text = `Hi Green Chillies, I'm ${waOrder.name}.\nOrder: ${invoiceNo(waOrder.id, waOrder.at)}\nAddress: ${place}\n` + (link ? `📍 Google Maps: ${link}` : 'Sharing my live location pin below:\n');
   wa.firstChild.href = `https://wa.me/${tel}?text=${encodeURIComponent(text)}`;
   wa.lastChild.textContent = link ? 'Send the message in WhatsApp.' : 'Send this message, then tap 📎 → Location.';
 }
-const reorderButton = document.createElement('button');
-reorderButton.type = 'button'; reorderButton.className = 'go'; reorderButton.hidden = true;
-reorderButton.textContent = '🔁 Reorder Last Items'; reorderButton.style.marginBottom = '8px';
-$('close').before(reorderButton);
-const REORDER = 'reorderItems';
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
   let o; try { o = JSON.parse(saved) } catch {}
@@ -334,11 +331,6 @@ const showDone = saved => {
   const pay = stored('orderPay:' + orderId);
   paidBy = o?.payment || pay?.payment || (pay?.paid ? 'UPI' : '');
   track(orderId, api, database, ownOrder, ownOrder ? o?.at : 0);
-  reorderButton.hidden = !(ownOrder && o?.items?.length);
-  reorderButton.onclick = () => {
-    try { sessionStorage.setItem(REORDER, JSON.stringify(o.items)); sessionStorage.removeItem(DONE) } catch { return }
-    location.href = location.pathname;
-  };
   waOrder = ownOrder && o?.deliveryMode === 'delivery' && orderId ? o : null;
   showWa();
   // A refresh or a saved bookmark comes back to this order.
@@ -551,21 +543,6 @@ async function place(details) {
   return sent;
 }
 
-function reorder() {
-  let items = null;
-  try { items = JSON.parse(sessionStorage.getItem(REORDER)); sessionStorage.removeItem(REORDER) } catch {}
-  if (!Array.isArray(items)) return;
-  let missed = 0;
-  for (const i of items) {
-    if (isCustom(i.id)) { extra.push({ id: i.id, n: i.n, q: i.q }); continue }
-    const id = available(i.id) ? i.id : Object.keys(menu).find(k => available(k) && label(menu[k]) === i.n);
-    if (id) cart[id] = Math.min(50, i.q); else missed++;
-  }
-  draw();
-  if (missed) say(`${missed} dish${missed === 1 ? ' is' : 'es are'} no longer available and not added.`);
-  if (!$('shop').hidden && chosen().length) drawer.open();
-}
-
 // After a reload in the middle of paying, the payment window comes back once settings are loaded.
 let resumed = false;
 function resumeUpi() {
@@ -606,7 +583,6 @@ else try {
     gone.forEach(id => delete cart[id]);
     if (gone.length) say('A dish in your order just went out of stock and was removed.');
     draw();
-    reorder();
     addMore.refresh();
   }, () => closed('The menu could not be loaded.'));
 } catch { closed('Could not connect. Check your internet and reload the page.') }

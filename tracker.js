@@ -52,6 +52,7 @@ export function orderTracker(before, { share = false, onStatus = () => {}, prep 
     if (!info) { info = document.createElement('div'); info.dataset.call = ''; box.prepend(info) }
     const no = /^[\w-]{1,40}$/.test(v.invoiceNo || '') ? v.invoiceNo : '';
     if (no) try { localStorage.setItem('inv:' + watching, no) } catch {}
+    if (no) for (const r of document.querySelectorAll('#summary .row2')) if (r.firstChild.textContent === 'Invoice No.') r.lastChild.textContent = no;
     info.innerHTML = (no ? `<p><b>Order number: ${no}</b></p>` : '') + (v.awaitingCall ? '<p class="keep">Please call the restaurant to confirm your order before we start preparing it.</p>' : '');
     if (v.awaitingCall) db.get(db.ref(database, 'public_config/phone')).then(s => {
       const tel = String(s.val() || '').replace(/[^\d+]/g, ''), p = info.querySelector('.keep');
