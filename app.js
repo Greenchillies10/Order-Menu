@@ -32,7 +32,7 @@ const matches=(name,category,query)=>{
  const q=query.trim().toLowerCase();
  return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
 };
-const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}">${open?'▼':'▶'}<span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
+const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}"><i class="arr" aria-hidden="true">${open?'▼':'▶'}</i><span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
 let opened = new Set(), wasSearching = false;
 const jump = document.createElement('div');
 jump.className = 'jump'; jump.setAttribute('aria-label', 'Jump to category');
@@ -175,6 +175,7 @@ function draw() {
     const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
     return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
   }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
+  for(const c of $('menu').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
   drawJump(categories);
   drawCart();
   showMode();
