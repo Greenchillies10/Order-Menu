@@ -57,20 +57,6 @@ body.searching{padding-bottom:50vh}
 :root:not(.classic) .box{border:1px solid #D8CCB4}
 :root:not(.classic) :is(#call,.call,#mcOpen,#quickOpen){border:1px solid #9A7B3E}
 :root #mc .cover h1{font-family:'Great Vibes',cursive;color:#9A7B3E;text-transform:none;letter-spacing:normal}
-#menu .catcard{border:1px solid #e2dccb;border-radius:14px;background:var(--card);padding:0 10px;margin:0 0 10px}
-:root:not(.classic) #menu .catcard{background:#faf8f2}
-#menu .catcard>.cat{border-bottom:0;padding:0}
-#menu .catcard>.cat+.dish{border-top:1px solid #c5b89666}
-#menu .catcard>.dish:not(.sel){border-bottom:1px solid #c5b89666}
-#menu .catcard>.dish:not(.sel):last-child{border-bottom:0}
-#menu .catcard .cathead{min-height:44px;gap:6px;color:var(--leaf);font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
-:root:not(.classic) #menu .catcard .cathead{color:#1b3b2b}
-#menu .catcard .cathead .arr{font-style:normal;font-size:10px;width:10px;flex:none}
-#menu .catcard .cathead>span{flex:1;min-width:0;overflow-wrap:break-word}
-#menu .catcard .cathead span small{display:block}
-#menu .catcard .cathead>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;background:transparent;color:#6b7050}
-#menu .catcard>.dish>span:first-child{font:400 15px/1.4 'Crimson Text',Georgia,serif}
-#menu .catcard>.dish>span:first-child small{display:block;font:inherit;color:inherit}
 </style>
 <main>
 <header class="brand"><div><h1>Green Chillies</h1><small>Order Online</small></div><a id="call" hidden>📞 Call Restaurant</a></header>
@@ -117,7 +103,7 @@ if (clrBtn) clrBtn.addEventListener('mousedown', e => e.preventDefault());
 </script>
 <script src="toast.js"></script>
 <script src="phonecheck.js"></script>
-<script type="module" src="app.js?v=38"></script>
+<script type="module" src="app.js?v=39"></script>
 </html>
 
 

@@ -4,6 +4,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
 const OPEN = ['received', 'preparing'];
 
+import { quickSearch } from './quick-search.js?v=1';
+
 export function addMoreDishes({ before, matches, label, getMenu, getOrder, getDb }) {
   const style = document.createElement('style');
   style.textContent = `#addMore{margin-top:12px}#addSent{font-weight:700;color:var(--leaf);margin:8px 0 0}
@@ -49,6 +51,13 @@ export function addMoreDishes({ before, matches, label, getMenu, getOrder, getDb
       .map(([id, m]) => ({ id, m, n: label(m), p: Number(m.p), c: m.c }));
   }
 
+  let list;
+  const pick = (id, d) => {
+    const n = Math.min(50, Math.max(0, (picks[id] || 0) + d));
+    if (n) picks[id] = n; else delete picks[id];
+    say(); paint();
+  };
+
   function paint() {
     const on = dishes(), loaded = Object.keys(getMenu() || {}).length > 0;
     // A pick that has since been switched off is dropped.
@@ -60,11 +69,13 @@ export function addMoreDishes({ before, matches, label, getMenu, getOrder, getDb
     chips.innerHTML = cats.map(c => `<button type="button" data-chip="${esc(c)}" aria-pressed="${c === cat}">${esc(c)}</button>`).join('');
     chips.scrollLeft = left;
     // A search looks through the whole menu.
-    const shown = on.filter(d => query ? matches(d.m.n, d.c, query) : cat === 'All' || d.c === cat);
-    q('.rows').innerHTML = shown.map(d => {
-      const n = picks[d.id] || 0;
-      return `<div class="dish${n ? ' sel' : ''}"><span>${esc(d.n)}<small>${rs(d.p)}</small></span><span class="qty"><button type="button" data-dish="${esc(d.id)}" data-step="-1" aria-label="Remove one ${esc(d.n)}" ${n ? '' : 'disabled'}>−</button><b>${n}</b><button type="button" data-dish="${esc(d.id)}" data-step="1" aria-label="Add one ${esc(d.n)}">+</button></span></div>`;
-    }).join('') || `<p>${loaded ? 'No matching dish.' : 'Loading the menu…'}</p>`;
+    list ||= quickSearch({
+      root: q('.rows'), input: find,
+      menuData: () => dishes().filter(d => find.value.trim() || cat === 'All' || d.c === cat).map(d => ({ id: d.id, name: d.m.n, category: d.c, price: d.p, order: d.m.o })),
+      getCartQty: id => picks[id] || 0, onAdd: id => pick(id, 1), onChangeQty: pick,
+      emptyText: () => Object.keys(getMenu() || {}).length ? 'No matching dish.' : 'Loading the menu…'
+    });
+    list.draw();
     const chosen = items(on);
     q('.sum').textContent = chosen.length ? `${chosen.reduce((t, i) => t + i.q, 0)} item(s) · ${rs(chosen.reduce((t, i) => t + i.p * i.q, 0))}` : 'No items added yet.';
     send.disabled = sending || !chosen.length;
@@ -83,12 +94,7 @@ export function addMoreDishes({ before, matches, label, getMenu, getOrder, getDb
     const b = e.target.closest('button');
     if (!b) return;
     if ('shut' in b.dataset) return box.close();
-    if ('chip' in b.dataset) { cat = b.dataset.chip; find.value = ''; q('.rows').scrollTop = 0; return paint() }
-    if ('step' in b.dataset) {
-      const id = b.dataset.dish, n = Math.min(50, Math.max(0, (picks[id] || 0) + Number(b.dataset.step)));
-      if (n) picks[id] = n; else delete picks[id];
-      say(); paint();
-    }
+    if ('chip' in b.dataset) { cat = b.dataset.chip; find.value = ''; q('.rows').scrollTop = 0; if (cat !== 'All') list.open(cat); return paint() }
   });
   find.addEventListener('input', paint);
 

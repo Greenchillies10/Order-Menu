@@ -1,0 +1,23 @@
+.qs .qs-card{border:1px solid #c5b896;border-radius:14px;background:#faf8f2;padding:0 10px;margin:0 0 10px}
+:root.classic .qs .qs-card,:root[data-app=classic] .qs .qs-card{background:var(--card)}
+.qs .qs-head{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 0;border:0;background:none;box-shadow:none;text-align:left;color:#1b3b2b;font-weight:800;font-size:clamp(11px,3.3vw,14px);letter-spacing:0}
+:root.classic .qs .qs-head,:root[data-app=classic] .qs .qs-head{color:var(--leaf)}
+.qs .qs-head .arr{flex:none;width:10px;font-style:normal;font-size:10px}
+.qs .qs-head>span{flex:1;min-width:0;overflow-wrap:break-word;text-transform:uppercase}
+.qs .qs-head span small{display:block;text-transform:none}
+.qs .qs-head>em{flex:none;font:400 11px/1.6 system-ui,sans-serif}
+.qs .qs-head>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;color:#6b7050}
+.qs .qs-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #c5b89666}
+.qs .qs-row.sel{border:2px solid var(--leaf);border-radius:8px;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}
+.qs .qs-row.out .qs-name{opacity:.55}
+.qs .qs-name{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.qs.qs-right .qs-name{flex-direction:row;align-items:center;gap:8px}
+.qs .dn{flex:1;min-width:0;font:400 15px/1.4 'Crimson Text',Georgia,serif}
+.qs .dn small{display:block}
+.qs .pr{white-space:nowrap;text-align:right;font:400 15px/1.4 'Crimson Text',Georgia,serif}
+.qs .qs-qty{display:flex;align-items:center;gap:4px;flex:none}
+.qs .qs-qty button{width:44px;min-width:44px;min-height:40px;margin:0;padding:0}
+.qs .qs-qty button:disabled{opacity:.35}
+.qs .qs-qty b{min-width:1.6em;text-align:center;font-weight:600}
+.find.qs-find{display:flex;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);padding:6px 0;margin-bottom:6px;scroll-margin-top:env(safe-area-inset-top,0px)}
+.qs-find input{flex:1;min-width:0;margin:0}

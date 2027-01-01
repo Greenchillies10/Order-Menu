@@ -1,9 +1,10 @@
 import { signIn, sendOrder } from './send-order.js';
 import { firebaseConfig, MENU_PATH, ORDERS_PATH, SDK, isConfigured } from './firebase-config.js';
 import { createNotifier } from './push.js';
-import { cartBar, customBar } from './cartbar.js?v=3';
+import { quickSearch, matches } from './quick-search.js?v=1';
+import { cartBar } from './cartbar.js?v=3';
 import { orderTracker } from './tracker.js?v=6';
-import { addMoreDishes } from './addmore.js?v=1';
+import { addMoreDishes } from './addmore.js?v=2';
 import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpiId } from './upi.js?v=2';
 import { menuCard } from './menu-card.js?v=1';
 import { readMapLink, isPoint } from './mappick.js?v=5';
@@ -28,12 +29,20 @@ const addCustom = (n, q) => { extra.push({ id: 'custom-' + Date.now().toString(3
 const total = () => chosen().reduce((t, i) => t + i.p * i.q, 0);
 
 // Dishes are often stored as "Chicken" under "Non-Veg Fried Rice", so "Chicken Fried Rice" is searched too.
-const matches=(name,category,query)=>{
- const q=query.trim().toLowerCase();
- return !q||[name,name+' '+String(category||'').replace(/^(non[- ]?)?veg\s+/i,'')].some(t=>{t=t.toLowerCase();return t.includes(q)||(t.match(/[a-z0-9]+/g)||[]).map(w=>w[0]).join('').startsWith(q)});
+// Quick Search & Category List is shared; this app supplies its menu and cart.
+const step = (id, d) => {
+  const q = Math.min(50, Math.max(0, (cart[id] || 0) + d));
+  if (q && available(id)) cart[id] = q; else delete cart[id];
+  say(); draw();
 };
-const fold=(c,n,open,extra='',selected=0,data='')=>`<button type="button" class="cathead" data-head="${esc(c)}" ${data} aria-expanded="${!!open}"><i class="arr" aria-hidden="true">${open?'▼':'▶'}</i><span>${esc(c)}${extra}</span>${selected?`<em>${selected} selected</em>`:''}<small>${n} dish${n===1?'':'es'}</small></button>`;
-let opened = new Set(), wasSearching = false;
+const quick = quickSearch({
+  root: $('menu'), input: $('find'),
+  menuData: () => loaded ? Object.entries(menu).filter(([, m]) => !m.catOff).map(([id, m]) => ({ id, name: m.n, category: m.c, price: Number(m.p), order: m.o, canAdd: available(id), note: available(id) ? '' : 'Out of stock' })) : null,
+  getCartQty: id => cart[id] || 0, onAdd: id => step(id, 1), onChangeQty: step,
+  showCustomItem: false, priceRightAligned: true,
+  onToggle: () => draw(),
+  emptyText: () => Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'
+});
 const jump = document.createElement('div');
 jump.className = 'jump'; jump.setAttribute('aria-label', 'Jump to category');
 document.querySelector('.find').append(jump);
@@ -43,21 +52,19 @@ function drawJump(categories) {
     jump.dataset.sign = sign;
     jump.innerHTML = categories.map(c => `<button type="button" class="pill" data-jump="${esc(c)}">${esc(c)}</button>`).join('');
   }
-  for (const b of jump.children) b.setAttribute('aria-pressed', opened.has(b.dataset.jump));
+  for (const b of jump.children) b.setAttribute('aria-pressed', quick.isOpen(b.dataset.jump));
 }
 jump.addEventListener('click', e => {
   const b = e.target.closest('[data-jump]');
   if (!b) return;
   const name = b.dataset.jump;
-  $('find').value = ''; wasSearching = false; opened = new Set([name]);
+  $('find').value = ''; quick.open(name);
   document.body.classList.remove('searching');
   draw();
-  const head = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
+  const head = quick.head(name);
   if (head) scrollBy({ top: head.getBoundingClientRect().top - document.querySelector('.find').offsetHeight - 8, behavior: 'smooth' });
 });
 const drawer = cartBar({ host: $('shop'), onOpen: () => sendLabel() });
-// Adding keeps the menu still while the cart above it grows.
-customBar({ after: document.querySelector('.find'), onAdd: (n, q) => { const top = $('menu').getBoundingClientRect().top; addCustom(n, q); scrollBy({ top: $('menu').getBoundingClientRect().top - top, behavior: 'instant' }) } });
 let orderId = '', paidBy = '';
 const addMore = addMoreDishes({
   before: $('summary'), matches, label,
@@ -155,27 +162,9 @@ function applyTheme(name) {
 function draw() {
   if (!loaded) return;
   card.refresh();
-  const searching = !!$('find').value.trim();
-  const catQty = c => Object.entries(cart).reduce((t, [id, q]) => t + (menu[id]?.c === c ? q : 0), 0);
   // Categories follow the printed menu, including dishes added later.
   const categories = [...new Set(Object.values(menu).sort((a, b) => order(a) - order(b)).map(m => m.c))];
-  // Clearing a search folds the list again, leaving categories with selected dishes open.
-  if (wasSearching && !searching) opened = new Set(categories.filter(catQty).slice(0, 1));
-  wasSearching = searching;
-  const dishes = Object.entries(menu)
-    .filter(([, m]) => !m.catOff && matches(m.n, m.c, $('find').value))
-    .sort(([, a], [, b]) => order(a) - order(b));
-  const row = ([id, m]) => {
-    const q = cart[id] || 0, out = !available(id);
-    const controls = out ? '<small>Out of stock</small>'
-      : `<span class="qty"><button type="button" data-id="${esc(id)}" data-d="-1" aria-label="Remove one ${esc(label(m))}" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button type="button" data-id="${esc(id)}" data-d="1" aria-label="Add one ${esc(label(m))}">+</button></span>`;
-    return `<div class="dish${out ? ' out' : ''}${q ? ' sel' : ''}"><span>${esc(m.n)}<small>${rs(m.p)}</small></span>${controls}</div>`;
-  };
-  $('menu').innerHTML = categories.map(c => {
-    const rows = dishes.filter(([, m]) => m.c === c), open = searching || opened.has(c);
-    return rows.length ? `<div class="cat">${fold(c, rows.length, open, '', catQty(c))}</div>` + (open ? rows.map(row).join('') : '') : '';
-  }).join('') || `<small>${Object.keys(menu).length ? 'No matching dish.' : 'The menu is not available yet.'}</small>`;
-  for(const c of $('menu').querySelectorAll(':scope>.cat')){const g=document.createElement('div');g.className='catcard';c.before(g);g.append(c);while(g.nextElementSibling&&!g.nextElementSibling.matches('.cat'))g.append(g.nextElementSibling)}
+  quick.draw();
   drawJump(categories);
   drawCart();
   showMode();
@@ -194,16 +183,6 @@ document.addEventListener('click', e => {
   if (keep) scrollBy({ top: $('menu').getBoundingClientRect().top - before, behavior: 'instant' });
 });
 $('find').addEventListener('input', draw);
-document.addEventListener('click', e => {
-  const h = e.target.closest('[data-head]');
-  if (e.target.closest('[data-clear]')) { $('find').value = ''; draw() }
-  if (!h || wasSearching) return;
-  const name = h.dataset.head, top = h.getBoundingClientRect().top;
-  opened = new Set(opened.has(name) ? [] : [name]);
-  draw();
-  const now = [...$('menu').querySelectorAll('[data-head]')].find(x => x.dataset.head === name);
-  if (now) scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
-});
 $('form').addEventListener('input', e => {
   say();
   (e.target.closest('#payment') || e.target).classList.remove('missing');
@@ -535,7 +514,7 @@ async function place(details) {
       localStorage.setItem('orderPay:' + id, JSON.stringify({ paid: !!details.upiRef, payment }));
     } catch {}
     ownOrder = true;
-    cart = {}; extra = []; gps = ''; linkBox.value = linkNote.textContent = ''; drawerNote.value = $('note').value = ''; markCook(); opened.clear(); wasSearching = false; $('find').value = ''; say(); draw();
+    cart = {}; extra = []; gps = ''; linkBox.value = linkNote.textContent = ''; drawerNote.value = $('note').value = ''; markCook(); quick.reset(); $('find').value = ''; say(); draw();
     showDone(receipt);
     sent = true;
   } catch { say('Your order was not accepted. The shop may be paused or closed, or please wait a minute and try again.') }
