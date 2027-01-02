@@ -8,7 +8,7 @@
 .qs .qs-head>em{flex:none;font:400 11px/1.6 system-ui,sans-serif}
 .qs .qs-head>small{flex:none;font:400 10px/1.6 system-ui,sans-serif;text-transform:uppercase;padding:0 6px;border:1px solid #c5b896;border-radius:20px;color:#6b7050}
 .qs .qs-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #c5b89666}
-.qs .qs-row.sel{border:2px solid var(--leaf);border-radius:8px;background:color-mix(in srgb,var(--leaf) 12%,transparent);padding:6px;margin:3px 0}
+.qs .qs-row.sel{border:0;border-radius:4px;background:#e4ecd6;box-shadow:inset 0 0 0 1px #9A7B3E;padding:8px;margin:3px 0}
 .qs .qs-row.out .qs-name{opacity:.55}
 .qs .qs-name{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .qs.qs-right .qs-name{flex-direction:row;align-items:center;gap:8px}
