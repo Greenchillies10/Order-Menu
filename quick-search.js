@@ -11,7 +11,7 @@ function loadStyle() {
 }
 
 /* menuData() -> [{ id, name, category, price, order, note, canAdd }], or null while loading. */
-export function quickSearch({ root, input, menuData, getCartQty, onAdd, onChangeQty, showCustomItem = false, customAfter, onCustom, priceRightAligned = true, multiOpen = false, categoryNote = () => '', onToggle, emptyText = () => 'No matching dish.' }) {
+export function quickSearch({ root, input, menuData, getCartQty, onAdd, onChangeQty, showCustomItem = false, customAfter, onCustom, priceRightAligned = true, categoryNote = () => '', onToggle, emptyText = () => 'No matching dish.' }) {
   loadStyle();
   root.classList.add('qs');
   root.classList.toggle('qs-right', priceRightAligned);
@@ -56,7 +56,7 @@ export function quickSearch({ root, input, menuData, getCartQty, onAdd, onChange
       const name = h.dataset.qshead;
       steady(() => head(name), () => {
         if (opened.has(name)) opened.delete(name);
-        else { if (!multiOpen) opened.clear(); opened.add(name) }
+        else { opened.clear(); opened.add(name) } // single-open accordion
         draw();
         onToggle?.();
       });
