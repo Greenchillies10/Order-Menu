@@ -294,30 +294,10 @@ const DONE = 'confirmedOrder', LAST = 'lastOrder';
 const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
 const validId = id => /^[\w-]{10,40}$/.test(id || '') ? id : '';
 let ownOrder = true;
-// A readable invoice number worked out from the order's key and India date, so it is the same after every reload.
-// The restaurant issues the number; until it arrives a short reference is shown.
+// The restaurant issues the number; until it arrives a placeholder is shown.
 function invoiceNo(id) {
   try { const no = localStorage.getItem('inv:' + id); if (no) return no } catch {}
-  return 'Ref ' + String(id).slice(-5).toUpperCase();
-}
-// Lets a home delivery customer send WhatsApp's own current location for this order.
-const wa = document.createElement('div');
-wa.hidden = true;
-wa.innerHTML = '<a class="go" target="_blank" rel="noopener" style="display:block;border-radius:8px;padding:12px;margin-top:8px;text-decoration:none;font-weight:700">📍 Share Live Location on WhatsApp</a><small>In WhatsApp, send this message, then tap 📎 → Location.</small>';
-$('close').before(wa);
-let waOrder = null;
-// Built again on tap, so an invoice number that has just arrived is used.
-wa.firstChild.addEventListener('click', () => showWa());
-function showWa() {
-  let tel = String(config?.phone || '').replace(/\D/g, '').replace(/^0/, '');
-  if (tel.length === 10) tel = '91' + tel;
-  wa.hidden = !(waOrder && tel.length >= 11);
-  if (wa.hidden) return;
-  const place = String(waOrder.location || '').split(' | ')[0];
-  const link = isPoint(waOrder.gps) ? 'https://maps.google.com/?q=' + waOrder.gps : waOrder.gps || String(waOrder.location || '').split(' | ')[1] || '';
-  const text = `Hi Green Chillies, I'm ${waOrder.name}.\nOrder: ${invoiceNo(waOrder.id, waOrder.at)}\nAddress: ${place}\n` + (link ? `📍 Google Maps: ${link}` : 'Sharing my live location pin below:\n');
-  wa.firstChild.href = `https://wa.me/${tel}?text=${encodeURIComponent(text)}`;
-  wa.lastChild.textContent = link ? 'Send the message in WhatsApp.' : 'Send this message, then tap 📎 → Location.';
+  return 'Assigning...';
 }
 const showDone = saved => {
   const h = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), row = (a, b, c = '') => `<div class="row2 ${c}"><span>${h(a)}</span><span>${h(b)}</span></div>`;
@@ -329,8 +309,6 @@ const showDone = saved => {
   const pay = stored('orderPay:' + orderId);
   paidBy = o?.payment || pay?.payment || (pay?.paid ? 'UPI' : '');
   track(orderId, api, database, ownOrder, ownOrder ? o?.at : 0);
-  waOrder = ownOrder && o?.deliveryMode === 'delivery' && orderId ? o : null;
-  showWa();
   // A refresh or a saved bookmark comes back to this order.
   if (orderId) history.replaceState(null, '', '?orderId=' + encodeURIComponent(orderId));
   drawer.close(); $('shop').hidden = true; $('gate').hidden = true; $('prepBanner').hidden = true; $('done').hidden = false; scrollTo(0, 0);
@@ -580,7 +558,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; maintenance(config.maintenanceMode === true); applyTheme(config.customerTheme); callNotice(); showWa(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; maintenance(false); gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; maintenance(config.maintenanceMode === true); applyTheme(config.customerTheme); callNotice(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; maintenance(false); gate() });
   // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
