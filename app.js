@@ -9,6 +9,24 @@ import { openUpi, closeUpi, forget as forgetUpi, pending as pendingUpi, validUpi
 import { menuCard } from './menu-card.js?v=1';
 import { readMapLink, isPoint } from './mappick.js?v=5';
 
+// ---- Maintenance mode (public_config/maintenanceMode): a full-screen notice that stays above every popup.
+let down = false;
+function maintenance(on) {
+  down = on;
+  const box = document.getElementById('maint');
+  if (on && !box.open) box.showModal();
+  if (!on && box.open) box.close();
+}
+{
+  const box = document.getElementById('maint');
+  box.addEventListener('cancel', e => e.preventDefault());
+  box.addEventListener('close', () => { if (down && !box.open) box.showModal() });
+  // A popup opened later would sit on top, so the notice is raised again.
+  new MutationObserver(list => {
+    if (down && list.some(r => r.target !== box && r.target.tagName === 'DIALOG' && r.target.open)) { box.close(); box.showModal() }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+}
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const rs = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -411,7 +429,7 @@ function sendLabel() {
 
 $('form').addEventListener('submit', async e => {
   e.preventDefault();
-  if (!gate()) return;
+  if (down || !gate()) return;
   const name = $('name').value.trim(), phone = $('phone').value, location = address(), items = chosen();
   if (!items.length) return say('Add at least one dish.');
   if (!name) return need('name', 'Enter your name.');
@@ -483,6 +501,7 @@ const upiReady = () => config?.upiCheckoutEnabled === true && validUpiId(config.
 const payThenPlace = order => openUpi({
   upiId: config.upiId, amount: order.total, order,
   onPaid: async state => {
+    if (down) return false;
     if (!gate()) { closeUpi(); return false }
     if (!online) { alert('You are offline. Check your internet and tap again.'); return false }
     const sent = await place({ ...state.order, upiRef: state.ref });
@@ -492,6 +511,7 @@ const payThenPlace = order => openUpi({
 });
 
 async function place(details) {
+  if (down) return false;
   $('send').disabled = true; say('Sending your order…');
   let sent = false;
   try {
@@ -560,7 +580,7 @@ else try {
   db.onValue(db.ref(database, '.info/connected'), s => online = s.val() === true);
   db.onValue(db.ref(database, '.info/serverTimeOffset'), s => { clockOffset = s.val() || 0; gate() });
   // Missing or unreadable settings mean no call button; on Sunday the hostel list decides.
-  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; applyTheme(config.customerTheme); callNotice(); showWa(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; gate() });
+  db.onValue(db.ref(database, CONFIG_PATH), s => { config = s.val() || {}; maintenance(config.maintenanceMode === true); applyTheme(config.customerTheme); callNotice(); showWa(); gate(); draw(); track.refresh(); resumeUpi() }, () => { config = {}; maintenance(false); gate() });
   // Hostels, shop location and minimum order tiers. Missing or unreadable means no minimum and no Sunday hostel.
   db.onValue(db.ref(database, 'settings/delivery'), s => { shopCfg = s.val() || {}; drawHostels(); gate(); sendLabel(); resumeUpi() }, () => { shopCfg = {}; drawHostels(); gate(); sendLabel() });
   db.onValue(db.ref(database, MENU_PATH), s => {
